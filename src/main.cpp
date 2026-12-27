@@ -272,12 +272,12 @@ namespace emi {
             save();
             m_allowClose = true;
             onClose(nullptr);
-            if (m_onSaved) m_onSaved();
         }
 
         void onClose(CCObject* sender) override {
             if (m_allowClose || !m_name || !m_repo || !m_priority) {
                 Popup::onClose(sender);
+                if (m_onSaved) m_onSaved();
                 return;
             }
             bool changed = m_name->getString() != m_originalName ||
@@ -285,6 +285,7 @@ namespace emi {
                 m_priority->getString() != m_originalPriority;
             if (!changed) {
                 Popup::onClose(sender);
+                if (m_onSaved) m_onSaved();
                 return;
             }
             createQuickPopup(
@@ -294,7 +295,7 @@ namespace emi {
                 [this](FLAlertLayer*, bool discard) {
                     if (!discard) return;
                     m_allowClose = true;
-                    Popup::onClose(nullptr);
+                    onClose(nullptr);
                 }
             );
         }
@@ -740,7 +741,27 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
         unvLabel->setScale(.4f);
         unvLabel->setAnchorPoint({0.f, .5f});
         unvLabel->setPosition({32.f, 20.f});
+        unvLabel->setID("emi-unverified-label");
         m_buttonMenu->addChild(unvLabel);
+
+        if (Loader::get()->isModLoaded("lil2kki.open-geode-index-2.2091")) {
+            auto menu = Ref(m_buttonMenu);
+            Loader::get()->queueInMainThread([menu] {
+                if (!menu) return;
+                auto children = menu->getChildren();
+                CCObject* object = nullptr;
+                CCARRAY_FOREACH(children, object) {
+                    auto node = typeinfo_cast<CCNode*>(object);
+                    if (!node) continue;
+                    auto pos = node->getPosition();
+                    // Open Geode Index 1.3.1 places its legacy toggle and label here.
+                    if ((std::abs(pos.x - 20.f) < 1.f && std::abs(pos.y - 45.f) < 1.f) ||
+                        (std::abs(pos.x - 32.f) < 1.f && std::abs(pos.y - 45.f) < 1.f)) {
+                        menu->removeChild(node, true);
+                    }
+                }
+            });
+        }
     }
 
     void show() {
