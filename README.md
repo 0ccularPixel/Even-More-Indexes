@@ -1,25 +1,32 @@
 # Even More Indexes
 
-Even More Indexes extends Geode's native mod browser filters with a manager for multiple selectable index sources.
+Even More Indexes adds a multi-source index selector to Geode's native mod-browser Search Filters popup.
+
+**Target:** Geode 6.2.0 · Geometry Dash 2.2091
 
 ## Current implementation
 
-- Geode 6.2.0 / Geometry Dash 2.2091 target.
-- Persistent index-source list.
-- Single-selection index state.
-- Add and edit dialogs with name, GitHub repository URL, and priority fields.
-- Reordering and pin toggles.
-- Independent Unverified Mods state.
-- Mutual exclusion between Alt. Index and Even More Indexes.
+- Adds an Even More Indexes toggle and manager shortcut above Alt. Index in Search Filters.
+- Keeps Even More Indexes and Alt. Index mutually exclusive, including repairing conflicting saved state on startup.
+- Keeps Unverified Mods independent.
+- Persists the source list, selected source, pin state, and filter toggles.
+- Adds GitHub repository sources with a display name and list priority.
+- Validates repository URLs, normalizes trailing slashes and `.git` suffixes, rejects duplicate repositories, and limits display names.
+- Supports editing an individual source, changing its priority, pinning, selecting, and moving sources up or down.
+- Refreshes the manager after row actions without stacking duplicate manager popups.
 
-## In progress
+## Still required before release
 
-- Scrollable index list and the final edit-mode / unsaved-changes confirmation flow.
-- Repository validation and catalog adapters.
-- Routing the selected catalog through Geode's native mod API and installation flow.
-- Build and runtime verification against the Geode 6.2.0 SDK.
+- Implement the requested bulk edit screen (two fields per source) and unsaved-changes confirmation.
+- Make long source lists navigable with a scrollable manager.
+- Implement source-format adapters. A GitHub repository URL is not automatically a Geode index API; the selected source must be translated into the response format expected by Geode's native mod browser.
+- Preserve Geode's native mod detail, compatibility, download, and update flow when a source adapter is active.
+- Verify the filter-button placement across supported screen sizes and platforms.
+- Compile and test against the Geode 6.2.0 SDK on Windows and Android.
 
-A GitHub repository URL is not itself a Geode index API. Each source must be identified and adapted to a supported catalog format before it can safely serve native Geode mod requests.
+## Important compatibility note
+
+This project deliberately does not rewrite Geode API requests to arbitrary GitHub URLs. That would send native Geode API requests to endpoints that do not implement Geode's catalog schema and could break browsing or installation. The source adapters must be implemented and validated before custom sources are activated for native catalog requests.
 
 ## Build
 
