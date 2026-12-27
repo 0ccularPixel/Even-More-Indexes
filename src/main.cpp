@@ -1176,9 +1176,21 @@ namespace emi {
     static void loadSourceIcon(CCNode* row, std::string iconURL) {
         if (!Mod::get()->getSettingValue<bool>("show-index-icons")) return;
         Ref<CCNode> rowRef = row;
+        auto iconDirectory = Mod::get()->getSaveDir() / "index-icons";
+        (void)file::createDirectoryAll(iconDirectory);
+        auto iconPath = iconDirectory / fmt::format("{}.png", std::hash<std::string>{}(iconURL));
+        auto iconPathString = iconPath.string();
+        if (auto cached = CCSprite::create(iconPathString.c_str())) {
+            cached->setPosition({13.f, 13.f});
+            auto size = cached->getContentSize();
+            auto maxDimension = std::max(size.width, size.height);
+            if (maxDimension > 0.f) cached->setScale(18.f / maxDimension);
+            rowRef->addChild(cached, 2);
+            return;
+        }
         async::spawn(
             web::WebRequest().timeout(asp::Duration::fromSecs(10)).get(iconURL),
-            [rowRef, iconURL](web::WebResponse response) {
+            [rowRef, iconPathString](web::WebResponse response) {
                 if (!rowRef || !response.ok()) return;
                 auto const& bytes = response.data();
                 if (bytes.size() < 22) return;
@@ -1265,10 +1277,6 @@ namespace emi {
                 }
                 auto width = image->getWidth();
                 auto height = image->getHeight();
-                auto iconDirectory = Mod::get()->getSaveDir() / "index-icons";
-                (void)file::createDirectoryAll(iconDirectory);
-                auto iconPath = iconDirectory / fmt::format("{}.png", std::hash<std::string>{}(iconURL));
-                auto iconPathString = iconPath.string();
                 bool savedPNG = image->saveToFile(iconPathString.c_str());
                 auto sprite = savedPNG ? CCSprite::create(iconPathString.c_str()) : nullptr;
                 if (!sprite) {
