@@ -481,7 +481,6 @@ namespace emi {
                     if (returnToManager) returnToManager();
                 });
                 action->setEnabled(!subscribed);
-                action->setScale(.68f);
                 action->setPosition({294.f, 45.f});
                 auto menu = CCMenu::create();
                 menu->setPosition({0.f, 0.f});
@@ -844,7 +843,6 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
             [](auto) { emi::openManager(); });
         manager->setID("emi-indexes-entry");
         manager->setPosition({53.f, 45.f});
-        manager->setScale(.58f);
         m_buttonMenu->addChild(manager);
 
         auto unv = CCMenuItemExt::createTogglerWithStandardSprites(.6f,
