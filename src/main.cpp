@@ -3,6 +3,7 @@
 #include <Geode/ui/Popup.hpp>
 #include <Geode/ui/LazySprite.hpp>
 #include <Geode/ui/TextInput.hpp>
+#include <Geode/ui/Style.hpp>
 #include <Geode/ui/ScrollLayer.hpp>
 #include <Geode/utils/web.hpp>
 #include <Geode/utils/async.hpp>
@@ -32,7 +33,6 @@ namespace emi {
     static int selected = 0;
     static bool enabled = false;
     static bool unverified = false;
-    static bool tutorialShown = false;
     static std::string latestVersion = "xd";
     static constexpr size_t MAX_SOURCES = 32;
 
@@ -60,7 +60,6 @@ namespace emi {
         Mod::get()->setSavedValue("selected-source", selected);
         Mod::get()->setSavedValue("even-more-enabled", enabled);
         Mod::get()->setSavedValue("unverified-enabled", unverified);
-        Mod::get()->setSavedValue("first-launch-tutorial-shown", tutorialShown);
     }
 
     static void ensureOpenGeodeIndexSource();
@@ -100,7 +99,6 @@ namespace emi {
         if (selected < 0 || selected >= static_cast<int>(sources.size())) selected = 0;
         enabled = Mod::get()->getSavedValue<bool>("even-more-enabled", false);
         unverified = Mod::get()->getSavedValue<bool>("unverified-enabled", false);
-        tutorialShown = Mod::get()->getSavedValue<bool>("first-launch-tutorial-shown", false);
         ensureOpenGeodeIndexSource();
     }
 
@@ -341,7 +339,7 @@ namespace emi {
 
     class IndexManagerPopup;
 
-    class BrowseIndexesPopup : public Popup {
+    class BrowseIndexesPopup : public GeodePopup {
         std::function<void()> m_onReturn;
 
         struct FeaturedIndex {
@@ -370,7 +368,7 @@ namespace emi {
 
         bool init(std::function<void()> onReturn) {
             m_onReturn = std::move(onReturn);
-            if (!Popup::init(380.f, 350.f)) return false;
+            if (!GeodePopup::init(430.f, 390.f)) return false;
             setTitle("Browse Indexes");
 
             auto intro = CCLabelBMFont::create(
@@ -537,7 +535,7 @@ namespace emi {
         }
     };
 
-    class IndexManagerPopup : public Popup {
+    class IndexManagerPopup : public GeodePopup {
         ScrollLayer* m_list = nullptr;
         CCMenu* m_footer = nullptr;
 
@@ -745,7 +743,7 @@ namespace emi {
         }
 
         bool init() {
-            if (!Popup::init(360.f, 280.f)) return false;
+            if (!GeodePopup::init(420.f, 340.f)) return false;
             setTitle("Indexes");
             rebuildList();
             buildFooter();
@@ -863,7 +861,7 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
         m_buttonMenu->addChild(toggle);
 
         auto manager = CCMenuItemExt::createSpriteExtra(
-            ButtonSprite::create("Indexes", "bigFont.fnt", "GJ_button_01.png", .58f),
+            ButtonSprite::create("Indexes", "bigFont.fnt", "GJ_button_01.png", .5f),
             [](auto) { emi::openManager(); });
         manager->setID("emi-indexes-entry");
         manager->setPosition({53.f, 45.f});
@@ -889,45 +887,6 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
 
         emi::ensureOpenGeodeIndexSource();
 
-        // The Search Filters popup is opened from Geode's button. On first use,
-        // briefly point out the new Indexes control so users can find it.
-        if (!emi::tutorialShown) {
-            emi::tutorialShown = true;
-            emi::save();
-            auto marker = CCNode::create();
-            marker->setID("emi-first-launch-tutorial-marker");
-            auto pointer = CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
-            if (pointer) {
-                pointer->setRotation(225.f);
-                pointer->setScale(.55f);
-                pointer->setPosition({83.f, 61.f});
-                marker->addChild(pointer);
-            }
-            auto hint = CCLabelBMFont::create("Indexes is here!", "goldFont.fnt");
-            hint->setScale(.42f);
-            hint->setPosition({125.f, 64.f});
-            marker->addChild(hint);
-            m_buttonMenu->addChild(marker, 1000);
-            auto tutorialFade = [] {
-                return CCSequence::create(
-                    CCFadeIn::create(.25f),
-                    CCDelayTime::create(5.f),
-                    CCFadeOut::create(.5f),
-                    nullptr
-                );
-            };
-            if (pointer) {
-                pointer->setOpacity(0);
-                pointer->runAction(tutorialFade());
-            }
-            hint->setOpacity(0);
-            hint->runAction(tutorialFade());
-            FLAlertLayer::create(
-                "Welcome to Even More Indexes",
-                "You can open the index manager from the Search Filters panel. The Indexes button is beside the main enable checkbox; the highlight points it out.",
-                "Got it"
-            )->show();
-        }
 
         if (Loader::get()->isModLoaded("lil2kki.open-geode-index-2.2091")) {
             auto menu = Ref(m_buttonMenu);
