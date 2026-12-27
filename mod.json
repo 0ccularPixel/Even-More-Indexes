@@ -10,7 +10,7 @@
   "name": "Even More Indexes",
   "version": "v1.0.0",
   "developer": "OccularPixel",
-  "description": "Manage and switch between multiple custom Geode mod index sources from the native Search Filters menu.",
+  "description": "Manage Geode mod indexes from the native browser.",
   "links": {
     "source": "https://github.com/0ccularPixel/Even-More-Indexes"
   },
@@ -19,13 +19,13 @@
       "type": "bool",
       "default": true,
       "name": "Check Index Health",
-      "description": "Check each source when the index manager opens or refreshes. Disable to skip network checks."
+      "description": "Check source health when the manager opens or refreshes."
     },
     "show-status-labels": {
       "type": "bool",
       "default": true,
       "name": "Show Status Labels",
-      "description": "Show the text status beside each coloured connection indicator."
+      "description": "Show text beside each health indicator."
     },
     "health-check-timeout": {
       "type": "int",
@@ -33,7 +33,25 @@
       "min": 2,
       "max": 12,
       "name": "Health Check Timeout",
-      "description": "Maximum time in seconds to wait for each index health request. Lower values fail faster on slow or offline servers."
+      "description": "Seconds to wait for each health check."
+    },
+    "use-geode-official": {
+      "type": "bool",
+      "default": false,
+      "name": "Always Use Geode Official",
+      "description": "Use Geode's official index even when another source is selected."
+    },
+    "quick-access-button": {
+      "type": "bool",
+      "default": false,
+      "name": "Mods Quick Access",
+      "description": "Add an EMI button above Reload in the Mods layer."
+    },
+    "developer-mode": {
+      "type": "bool",
+      "default": false,
+      "name": "Developer Mode",
+      "description": "Show connection diagnostics and advanced index tools."
     }
   }
 }
