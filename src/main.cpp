@@ -620,12 +620,11 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
     }
 
     void setupForFiltersPopup() {
-        addCleanupCallback([] {
-            if (auto scene = CCScene::get()) {
-                if (auto reload = typeinfo_cast<CCMenuItem*>(scene->querySelector(
-                    "right-actions-menu > reload-button"
-                ))) reload->activate();
-            }
+        addCleanupCallback([parent = Ref(this->getParent())] {
+            if (!parent) return;
+            if (auto reload = typeinfo_cast<CCMenuItem*>(parent->querySelector(
+                "right-actions-menu > reload-button"
+            ))) reload->activate();
         });
 
         auto toggle = CCMenuItemExt::createTogglerWithStandardSprites(.6f,
