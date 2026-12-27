@@ -327,6 +327,10 @@ namespace emi {
             auto center = m_mainLayer->getContentWidth() / 2.f;
 
             auto scroll = ScrollLayer::create(CCRect(15.f, 58.f, 410.f, 205.f), true, true);
+            scroll->setPosition({180.f, 149.f});
+            scroll->setID("emi-edit-scroll-frame");
+            scroll->m_contentLayer->setPosition({0.f, 111.f});
+            scroll->m_contentLayer->setID("emi-edit-scroll-content");
             scroll->m_contentLayer->setLayout(
                 ColumnLayout::create()->setGap(8.f)->setAxisReverse(true)
             );
@@ -334,6 +338,7 @@ namespace emi {
             for (size_t i = 0; i < sources.size(); ++i) {
                 auto row = CCNode::create();
                 row->setContentSize({390.f, 76.f});
+                row->setID(fmt::format("emi-edit-row-{}", i));
 
                 auto number = CCLabelBMFont::create(
                     fmt::format("#{}", i + 1).c_str(), "goldFont.fnt"
@@ -344,6 +349,7 @@ namespace emi {
                 row->addChild(number);
 
                 auto name = TextInput::create(365.f, "Display name");
+                name->setID(fmt::format("emi-edit-name-{}", i));
                 name->setLabel("Name:");
                 name->setMaxCharCount(64);
                 name->setString(sources[i].name);
@@ -351,6 +357,7 @@ namespace emi {
                 row->addChild(name);
 
                 auto apiURL = TextInput::create(365.f, "https://index.example.com");
+                apiURL->setID(fmt::format("emi-edit-api-{}", i));
                 apiURL->setLabel("API URL:");
                 apiURL->setMaxCharCount(256);
                 apiURL->setCommonFilter(CommonFilter::Text);
@@ -468,12 +475,16 @@ namespace emi {
         // Position that frame explicitly in the popup's coordinate space.
         auto list = ScrollLayer::create(CCSize{320.f, 170.f}, true, true);
         list->setPosition({180.f, 149.f});
+        list->setID("emi-index-scroll-frame");
+        list->m_contentLayer->setPosition({0.f, 111.f});
+        list->m_contentLayer->setID("emi-index-scroll-content");
         list->m_contentLayer->setLayout(ScrollLayer::createDefaultListLayout(7.f));
 
         for (size_t i = 0; i < sources.size(); ++i) {
             auto row = CCNode::create();
             row->setAnchorPoint({0.f, 0.f});
             row->setContentSize({320.f, 26.f});
+            row->setID(fmt::format("emi-index-row-{}", i));
 
             // Keep labels on a plain node and interactive items in their own menu.
             // CCMenu recalculates its content bounds from menu items, which caused
@@ -482,6 +493,7 @@ namespace emi {
             controls->setAnchorPoint({0.f, 0.f});
             controls->setPosition({0.f, 0.f});
             controls->setContentSize({320.f, 26.f});
+            controls->setID(fmt::format("emi-index-row-controls-{}", i));
             row->addChild(controls);
 
             auto check = CCMenuItemExt::createTogglerWithStandardSprites(.55f,
@@ -498,6 +510,7 @@ namespace emi {
             if (displayName.size() > 30) displayName = displayName.substr(0, 27) + "...";
             if (static_cast<int>(i) == selected) displayName = "> " + displayName;
             auto label = CCLabelBMFont::create(displayName.c_str(), "bigFont.fnt");
+            label->setID(fmt::format("emi-index-name-{}", i));
             label->setScale(.38f);
             label->setAnchorPoint({0.f, .5f});
             label->setPosition({29.f, 13.f});
@@ -516,6 +529,7 @@ namespace emi {
                 save();
                 refresh();
                 });
+            pin->setID(fmt::format("emi-index-pin-{}", i));
             pin->setScale(.5f);
             pin->setPosition({250.f, 13.f});
             controls->addChild(pin);
@@ -539,6 +553,7 @@ namespace emi {
                 save();
                 refresh();
                 });
+            up->setID(fmt::format("emi-index-up-{}", i));
             up->setScale(.4f);
             up->setEnabled(canMoveUp);
             up->setPosition({280.f, 13.f});
@@ -563,6 +578,7 @@ namespace emi {
                 save();
                 refresh();
                 });
+            down->setID(fmt::format("emi-index-down-{}", i));
             down->setScale(.4f);
             down->setEnabled(canMoveDown);
             down->setPosition({305.f, 13.f});
@@ -697,6 +713,7 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
                 if (emi::enabled) Mod::get()->setSavedValue("alt-index-enabled", false);
                 emi::save();
             });
+        toggle->setID("emi-indexes-enabled-toggle");
         toggle->toggle(emi::enabled);
         toggle->setPosition({20.f, 70.f});
         m_buttonMenu->addChild(toggle);
@@ -704,8 +721,8 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
         auto manager = CCMenuItemExt::createSpriteExtra(
             ButtonSprite::create("Indexes", "bigFont.fnt", "GJ_button_01.png", .35f),
             [](auto) { emi::openManager(); });
-        manager->setScale(.55f);
-        manager->setPosition({78.f, 70.f});
+        manager->setID("emi-indexes-entry");
+        manager->setPosition({50.f, 70.f});
         m_buttonMenu->addChild(manager);
 
         auto unv = CCMenuItemExt::createTogglerWithStandardSprites(.6f,
@@ -713,11 +730,13 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
                 emi::unverified = !emi::unverified;
                 emi::save();
             });
+        unv->setID("emi-unverified-toggle");
         unv->toggle(emi::unverified);
         unv->setPosition({20.f, 20.f});
         m_buttonMenu->addChild(unv);
 
         auto unvLabel = CCLabelBMFont::create("Unverified", "bigFont.fnt");
+        unvLabel->setID("emi-unverified-label");
         unvLabel->setScale(.4f);
         unvLabel->setAnchorPoint({0.f, .5f});
         unvLabel->setPosition({32.f, 20.f});
