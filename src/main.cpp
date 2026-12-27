@@ -1673,7 +1673,7 @@ namespace emi {
 
             auto bottomRight = CCMenu::create();
             bottomRight->setID("emi-index-bottom-right-menu");
-            bottomRight->setPosition({360.f, 0.f});
+            bottomRight->setPosition({360.f, 30.f});
             m_mainLayer->addChild(bottomRight);
 
             auto topRight = CCMenu::create();
@@ -1690,8 +1690,8 @@ namespace emi {
                 if (icon) {
                     icon->setScale(iconScale);
                     auto size = icon->getContentSize();
-                    item->setContentSize({std::max(16.f, size.width * hitboxScale),
-                                          std::max(16.f, size.height * hitboxScale)});
+                    item->setContentSize({std::max(16.f, size.width * iconScale * hitboxScale),
+                                          std::max(16.f, size.height * iconScale * hitboxScale)});
                     icon->setPosition({item->getContentSize().width / 2.f, item->getContentSize().height / 2.f});
                 }
                 item->setPosition(position);
@@ -1746,7 +1746,7 @@ namespace emi {
                 exportItem->setContentSize({std::max(28.f, size.width * 1.128f), std::max(28.f, size.height * 1.128f)});
                 exportIcon->setPosition({exportItem->getContentSize().width / 2.f, exportItem->getContentSize().height / 2.f});
             }
-            exportItem->setPosition({-6.f, 5.f});
+            exportItem->setPosition({-6.f, -25.f});
             bottomRight->addChild(exportItem);
 
             auto addIcon = CCSprite::createWithSpriteFrameName("geode.loader/file-add.png");
@@ -1767,12 +1767,12 @@ namespace emi {
                 if (auto existing = m_mainLayer->getChildByID("emi-index-info-panel")) {
                     existing->removeFromParent();
                     if (auto button = m_mainLayer->getChildByID("emi-index-info")) {
-                        button->runAction(CCScaleTo::create(.12f, .39f));
+                        button->runAction(CCScaleTo::create(.12f, 1.f));
                     }
                     return;
                 }
                 if (auto button = m_mainLayer->getChildByID("emi-index-info")) {
-                    button->runAction(CCScaleTo::create(.12f, .26f));
+                    button->runAction(CCScaleTo::create(.12f, 1.15f));
                 }
                 auto panel = IndexInfoPanel::create([this] {
                     if (auto button = m_mainLayer->getChildByID("emi-index-info")) {
