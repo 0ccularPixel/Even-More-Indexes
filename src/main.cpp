@@ -457,8 +457,17 @@ namespace emi {
             );
 
             for (size_t i = 0; i < sources.size(); ++i) {
-                auto row = CCMenu::create();
+                auto row = CCNode::create();
                 row->setContentSize({320.f, 26.f});
+
+                // Keep labels on a plain node and interactive items in their own menu.
+                // CCMenu recalculates its content bounds from menu items, which caused
+                // the row's text to be positioned outside the visible scroll viewport.
+                auto controls = CCMenu::create();
+                controls->setAnchorPoint({0.f, 0.f});
+                controls->setPosition({0.f, 0.f});
+                controls->setContentSize({320.f, 26.f});
+                row->addChild(controls);
 
                 auto check = CCMenuItemExt::createTogglerWithStandardSprites(.55f,
                     [this, i](CCMenuItemToggler*) {
@@ -468,7 +477,7 @@ namespace emi {
                     });
                 check->toggle(static_cast<int>(i) == selected);
                 check->setPosition({12.f, 13.f});
-                row->addChild(check);
+                controls->addChild(check);
 
                 auto displayName = sources[i].name;
                 if (displayName.size() > 30) displayName = displayName.substr(0, 27) + "...";
@@ -494,7 +503,7 @@ namespace emi {
                     });
                 pin->setScale(.5f);
                 pin->setPosition({250.f, 13.f});
-                row->addChild(pin);
+                controls->addChild(pin);
 
                 auto upIcon = CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
                 if (upIcon) upIcon->setRotation(-90.f);
@@ -510,7 +519,7 @@ namespace emi {
                     });
                 up->setScale(.4f);
                 up->setPosition({280.f, 13.f});
-                row->addChild(up);
+                controls->addChild(up);
 
                 auto downIcon = CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
                 if (downIcon) downIcon->setRotation(90.f);
@@ -526,7 +535,7 @@ namespace emi {
                     });
                 down->setScale(.4f);
                 down->setPosition({305.f, 13.f});
-                row->addChild(down);
+                controls->addChild(down);
                 list->m_contentLayer->addChild(row);
             }
             list->m_contentLayer->updateLayout();
