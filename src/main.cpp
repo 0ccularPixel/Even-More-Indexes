@@ -6,6 +6,7 @@
 #include <Geode/modify/FLAlertLayer.hpp>
 
 #include <algorithm>
+#include <cctype>
 #include <sstream>
 
 using namespace geode::prelude;
@@ -72,14 +73,43 @@ namespace emi {
         unverified = Mod::get()->getSavedValue<bool>("unverified-enabled", false);
     }
 
-    static bool isGitHubRepo(std::string const& url) {
+    static std::string normalizeGitHubRepo(std::string url) {
+        url = trim(std::move(url));
         constexpr std::string_view prefix = "https://github.com/";
-        if (url.rfind(prefix, 0) != 0) return false;
+        if (url.rfind(prefix, 0) != 0) return {};
         auto tail = url.substr(prefix.size());
+        while (!tail.empty() && tail.back() == '/') tail.pop_back();
+        if (tail.size() > 4 && tail.ends_with(".git")) tail.resize(tail.size() - 4);
         auto slash = tail.find('/');
-        return slash != std::string::npos && slash > 0 &&
-            tail.find('/', slash + 1) == std::string::npos &&
-            tail.find_first_of("?# \t\r\n") == std::string::npos;
+        if (slash == std::string::npos || slash == 0 || slash + 1 >= tail.size()) return {};
+        if (tail.find('/', slash + 1) != std::string::npos) return {};
+        auto validPart = [](std::string const& part) {
+            if (part.empty() || part == "." || part == "..") return false;
+            return std::all_of(part.begin(), part.end(), [](unsigned char c) {
+                return std::isalnum(c) || c == '-' || c == '_';
+            });
+        };
+        auto owner = tail.substr(0, slash);
+        auto repo = tail.substr(slash + 1);
+        if (!validPart(owner) || !validPart(repo)) return {};
+        return std::string(prefix) + owner + "/" + repo;
+    }
+
+    static bool isGitHubRepo(std::string const& url) {
+        return !normalizeGitHubRepo(url).empty();
+    }
+
+    static bool sourceAlreadyExists(std::string const& repo, int except = -1) {
+        auto lower = [](std::string value) {
+            std::transform(value.begin(), value.end(), value.begin(),
+                [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+            return value;
+        };
+        auto needle = lower(repo);
+        for (size_t i = 0; i < sources.size(); ++i) {
+            if (static_cast<int>(i) != except && lower(sources[i].repo) == needle) return true;
+        }
+        return false;
     }
 
     class SourceEditorPopup : public Popup {
@@ -143,10 +173,14 @@ namespace emi {
 
         void saveSource() {
             auto name = trim(m_name->getString());
-            auto repo = trim(m_repo->getString());
+            auto repo = normalizeGitHubRepo(m_repo->getString());
             auto priorityText = trim(m_priority->getString());
-            if (name.empty() || !isGitHubRepo(repo)) {
-                FLAlertLayer::create("Invalid Index", "Enter a display name and a valid GitHub repository URL (https://github.com/owner/repo).", "OK")->show();
+            if (name.empty() || name.size() > 64 || repo.empty()) {
+                FLAlertLayer::create("Invalid Index", "Enter a display name (1–64 characters) and a valid GitHub repository URL (https://github.com/owner/repo).", "OK")->show();
+                return;
+            }
+            if (sourceAlreadyExists(repo, m_editIndex)) {
+                FLAlertLayer::create("Duplicate Index", "That GitHub repository is already in your index list.", "OK")->show();
                 return;
             }
             int priority = static_cast<int>(sources.size()) + 1;
@@ -191,7 +225,11 @@ namespace emi {
     };
 
     class IndexManagerPopup : public Popup {
-        bool m_editing = false;
+        void refresh() {
+            onClose(nullptr);
+            IndexManagerPopup::create()->show();
+        }
+
         bool init() {
             if (!Popup::init(360.f, 280.f)) return false;
             setTitle("Even More Indexes");
@@ -207,10 +245,10 @@ namespace emi {
                 row->setContentSize({320.f, 26.f});
 
                 auto check = CCMenuItemExt::createTogglerWithStandardSprites(.55f,
-                    [i](CCMenuItemToggler*) {
+                    [this, i](CCMenuItemToggler*) {
                         selected = static_cast<int>(i);
                         save();
-                        IndexManagerPopup::create()->show();
+                        refresh();
                     });
                 check->toggle(static_cast<int>(i) == selected);
                 check->setPosition({12.f, 13.f});
@@ -224,10 +262,10 @@ namespace emi {
 
                 auto pin = CCMenuItemExt::createSpriteExtra(
                     CCSprite::createWithSpriteFrameName(sources[i].pinned ? "GJ_pinBtn_on_001.png" : "GJ_pinBtn_001.png"),
-                    [i](auto) {
+                    [this, i](auto) {
                         sources[i].pinned = !sources[i].pinned;
                         save();
-                        IndexManagerPopup::create()->show();
+                        refresh();
                     });
                 pin->setScale(.5f);
                 pin->setPosition({250.f, 13.f});
@@ -235,13 +273,13 @@ namespace emi {
 
                 auto up = CCMenuItemExt::createSpriteExtra(
                     CCSprite::createWithSpriteFrameName("GJ_arrow_up_001.png"),
-                    [i](auto) {
+                    [this, i](auto) {
                         if (i == 0) return;
                         std::swap(sources[i], sources[i - 1]);
                         if (selected == static_cast<int>(i)) --selected;
                         else if (selected == static_cast<int>(i - 1)) ++selected;
                         save();
-                        IndexManagerPopup::create()->show();
+                        refresh();
                     });
                 up->setScale(.4f);
                 up->setPosition({280.f, 13.f});
@@ -249,13 +287,13 @@ namespace emi {
 
                 auto down = CCMenuItemExt::createSpriteExtra(
                     CCSprite::createWithSpriteFrameName("GJ_arrow_down_001.png"),
-                    [i](auto) {
+                    [this, i](auto) {
                         if (i + 1 >= sources.size()) return;
                         std::swap(sources[i], sources[i + 1]);
                         if (selected == static_cast<int>(i)) ++selected;
                         else if (selected == static_cast<int>(i + 1)) --selected;
                         save();
-                        IndexManagerPopup::create()->show();
+                        refresh();
                     });
                 down->setScale(.4f);
                 down->setPosition({305.f, 13.f});
