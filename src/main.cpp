@@ -1714,7 +1714,7 @@ namespace emi {
             auto settings = CCMenuItemExt::createSpriteExtra(settingsIcon, [](auto) { openSettingsPopup(Mod::get()); });
             settings->setID("emi-index-settings");
             if (settingsIcon) settingsIcon->setScale(1.f);
-            settings->setPosition({25.f, 12.f});
+            settings->setPosition({25.f, 42.f});
             settings->setContentSize({34.f, 34.f});
             bottomLeft->addChild(settings);
 
