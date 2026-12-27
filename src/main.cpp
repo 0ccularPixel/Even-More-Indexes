@@ -559,6 +559,11 @@ namespace emi {
             controls->addChild(down);
             list->m_contentLayer->addChild(row);
         }
+
+        // Force the column layout to calculate child positions and expand the
+        // content layer before the ScrollLayer is displayed. Without this,
+        // children retain their default origin positions and escape the clip.
+        list->m_contentLayer->updateLayout();
         m_mainLayer->addChild(list);
         m_list = list;
         }
