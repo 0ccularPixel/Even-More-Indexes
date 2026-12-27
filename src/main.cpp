@@ -989,6 +989,93 @@ namespace emi {
             "OK")->show();
     }
 
+    static void sortSourcesByHealth() {
+        auto activeURL = selected >= 0 && selected < static_cast<int>(sources.size())
+            ? sources[selected].apiURL : std::string{};
+        auto rank = [](IndexSource const& source) {
+            auto it = healthReports.find(source.apiURL);
+            if (it == healthReports.end()) return 4;
+            if (it->second.state == "Online") return 0;
+            if (it->second.state == "Partial") return 1;
+            if (it->second.state == "Offline") return 2;
+            if (it->second.state == "Invalid") return 3;
+            return 4;
+        };
+        std::stable_sort(sources.begin(), sources.end(),
+            [&](IndexSource const& a, IndexSource const& b) {
+                if (a.pinned != b.pinned) return a.pinned;
+                return rank(a) < rank(b);
+            });
+        auto active = std::find_if(sources.begin(), sources.end(),
+            [&](IndexSource const& item) { return item.apiURL == activeURL; });
+        selected = active == sources.end() ? 0
+            : static_cast<int>(std::distance(sources.begin(), active));
+        save();
+        FLAlertLayer::create("Sorted by Health",
+            "Sources are now ordered Online, Partial, Offline, Invalid, then unchecked within their pinned and unpinned groups. The active source was preserved.",
+            "OK")->show();
+    }
+
+    static void pinSelectedSource(bool shouldPin) {
+        if (selected < 0 || selected >= static_cast<int>(sources.size())) return;
+        auto& current = sources[selected];
+        if (current.pinned == shouldPin) {
+            FLAlertLayer::create(shouldPin ? "Already Pinned" : "Already Unpinned",
+                "The selected source already has that pin state.", "OK")->show();
+            return;
+        }
+        auto source = current;
+        auto activeURL = source.apiURL;
+        int oldIndex = selected;
+        sources.erase(sources.begin() + oldIndex);
+        if (shouldPin) {
+            source.unpinnedPosition = oldIndex;
+            source.pinned = true;
+            auto firstUnpinned = std::find_if(sources.begin(), sources.end(),
+                [](IndexSource const& item) { return !item.pinned; });
+            sources.insert(firstUnpinned, source);
+        } else {
+            source.pinned = false;
+            auto firstUnpinned = std::find_if(sources.begin(), sources.end(),
+                [](IndexSource const& item) { return !item.pinned; });
+            int pinnedCount = static_cast<int>(std::distance(sources.begin(), firstUnpinned));
+            int restoreAt = std::clamp(source.unpinnedPosition, pinnedCount,
+                static_cast<int>(sources.size()));
+            source.unpinnedPosition = -1;
+            sources.insert(sources.begin() + restoreAt, source);
+        }
+        auto active = std::find_if(sources.begin(), sources.end(),
+            [&](IndexSource const& item) { return item.apiURL == activeURL; });
+        selected = active == sources.end() ? 0
+            : static_cast<int>(std::distance(sources.begin(), active));
+        save();
+        FLAlertLayer::create(shouldPin ? "Source Pinned" : "Source Unpinned",
+            shouldPin ? "The selected source was moved to the end of the pinned group."
+                      : "The selected source was returned to its saved unpinned position.",
+            "OK")->show();
+    }
+
+    static void moveSelectedToGroupTop() {
+        if (selected < 0 || selected >= static_cast<int>(sources.size())) return;
+        int groupStart = selected;
+        while (groupStart > 0 &&
+            sources[groupStart - 1].pinned == sources[selected].pinned) {
+            --groupStart;
+        }
+        if (groupStart == selected) {
+            FLAlertLayer::create("Already at Top",
+                "The selected source is already first in its priority group.", "OK")->show();
+            return;
+        }
+        auto source = sources[selected];
+        sources.erase(sources.begin() + selected);
+        sources.insert(sources.begin() + groupStart, source);
+        selected = groupStart;
+        save();
+        FLAlertLayer::create("Priority Updated",
+            "The selected source is now first in its pinned or unpinned group.", "OK")->show();
+    }
+
     static void unpinAllSources() {
         size_t count = 0;
         for (auto& source : sources) {
@@ -1024,7 +1111,7 @@ namespace emi {
 
     class IndexToolsPopup : public Popup {
         bool init() {
-            if (!Popup::init(360.f, 360.f)) return false;
+            if (!Popup::init(360.f, 390.f)) return false;
             setTitle("Index Tools");
             size_t online = 0, partial = 0, offline = 0, invalid = 0, unchecked = 0;
             for (auto const& source : sources) {
@@ -1042,7 +1129,7 @@ namespace emi {
                 "bigFont.fnt");
             summary->setAlignment(kCCTextAlignmentCenter);
             summary->setScale(.38f);
-            summary->setPosition({180.f, 305.f});
+            summary->setPosition({180.f, 335.f});
             summary->setID("emi-tools-health-summary");
             m_mainLayer->addChild(summary);
 
@@ -1055,18 +1142,22 @@ namespace emi {
                 menu->addChild(item);
                 m_mainLayer->addChild(menu);
             };
-            addButton("Copy Diagnostics", 105.f, 260.f, [] { copyDiagnosticsReport(); });
-            addButton("Remove Unavailable", 255.f, 260.f, [] { removeUnavailableSources(); });
-            addButton("Import Clipboard URL", 105.f, 215.f, [] { addSourceFromClipboard(); });
-            addButton("Add Example Index", 255.f, 215.f, [] {
+            addButton("Copy Diagnostics", 105.f, 285.f, [] { copyDiagnosticsReport(); });
+            addButton("Remove Unavailable", 255.f, 285.f, [] { removeUnavailableSources(); });
+            addButton("Import Clipboard URL", 105.f, 245.f, [] { addSourceFromClipboard(); });
+            addButton("Add Example Index", 255.f, 245.f, [] {
                 addPreset("EMI Example Index", "https://emi-index.0ccularpixel.workers.dev");
             });
-            addButton("Active Health", 105.f, 170.f, [] { showSelectedHealth(); });
-            addButton("Open Active API", 255.f, 170.f, [] { openActiveAPI(); });
-            addButton("Sort A-Z", 105.f, 125.f, [] { sortSourcesAlphabetically(); });
-            addButton("Pin Online", 255.f, 125.f, [] { pinOnlineSources(); });
-            addButton("Unpin All", 105.f, 80.f, [] { unpinAllSources(); });
-            addButton("Use Geode Official", 255.f, 80.f, [] { selectOfficialSource(); });
+            addButton("Active Health", 105.f, 205.f, [] { showSelectedHealth(); });
+            addButton("Open Active API", 255.f, 205.f, [] { openActiveAPI(); });
+            addButton("Sort A-Z", 105.f, 165.f, [] { sortSourcesAlphabetically(); });
+            addButton("Sort by Health", 255.f, 165.f, [] { sortSourcesByHealth(); });
+            addButton("Pin Online", 105.f, 125.f, [] { pinOnlineSources(); });
+            addButton("Pin Selected", 255.f, 125.f, [] { pinSelectedSource(true); });
+            addButton("Unpin Selected", 105.f, 85.f, [] { pinSelectedSource(false); });
+            addButton("Move Selected Top", 255.f, 85.f, [] { moveSelectedToGroupTop(); });
+            addButton("Unpin All", 105.f, 45.f, [] { unpinAllSources(); });
+            addButton("Use Geode Official", 255.f, 45.f, [] { selectOfficialSource(); });
             return true;
         }
     public:
