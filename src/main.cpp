@@ -23,6 +23,7 @@ namespace emi {
         std::string name;
         std::string apiURL;
         bool pinned = false;
+        int unpinnedPosition = -1;
     };
 
     static std::vector<IndexSource> sources;
@@ -50,7 +51,7 @@ namespace emi {
             std::replace(name.begin(), name.end(), '\n', ' ');
             std::replace(apiURL.begin(), apiURL.end(), '\t', ' ');
             std::replace(apiURL.begin(), apiURL.end(), '\n', ' ');
-            out << name << '\t' << apiURL << '\t' << (source.pinned ? "1" : "0") << '\n';
+            out << name << '\t' << apiURL << '\t' << (source.pinned ? "1" : "0") << '\t' << source.unpinnedPosition << '\n';
         }
         Mod::get()->setSavedValue("index-sources", out.str());
         Mod::get()->setSavedValue("selected-source", selected);
@@ -65,16 +66,21 @@ namespace emi {
         while (std::getline(in, line)) {
             if (sources.size() >= MAX_SOURCES) break;
             std::istringstream row(line);
-            std::string name, apiURL, pin;
+            std::string name, apiURL, pin, unpinnedPosition;
             if (!std::getline(row, name, '\t') || !std::getline(row, apiURL, '\t')) continue;
-            std::getline(row, pin);
+            std::getline(row, pin, '\t');
+            std::getline(row, unpinnedPosition);
             name = trim(name);
             apiURL = normalizeAPIBaseURL(apiURL);
             auto key = apiURL;
             std::transform(key.begin(), key.end(), key.begin(),
                 [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
             if (!name.empty() && name.size() <= 64 && !apiURL.empty() && seenEndpoints.insert(key).second) {
-                sources.push_back({name, apiURL, pin == "1"});
+                int restorePosition = -1;
+                if (!unpinnedPosition.empty()) {
+                    try { restorePosition = std::stoi(unpinnedPosition); } catch (...) {}
+                }
+                sources.push_back({name, apiURL, pin == "1", restorePosition});
             }
         }
         if (sources.empty()) {
@@ -96,7 +102,7 @@ namespace emi {
                 return source.apiURL == "https://open-geode.ir";
             });
             if (!exists) {
-                sources.insert(sources.begin(), {"Open Geode Index", "https://open-geode.ir", true});
+                sources.insert(sources.begin(), {"Open Geode Index", "https://open-geode.ir", true, 0});
                 if (selected >= 0) ++selected;
             }
             Mod::get()->setSavedValue("alt-index-enabled", false);
@@ -526,7 +532,38 @@ namespace emi {
             auto pin = CCMenuItemExt::createSpriteExtra(
                 pinIcon,
                 [this, i](auto) {
-                sources[i].pinned = !sources[i].pinned;
+                auto sourceIndex = static_cast<int>(i);
+                if (sourceIndex < 0 || sourceIndex >= static_cast<int>(sources.size())) return;
+                auto source = sources[sourceIndex];
+                if (!source.pinned) {
+                    source.unpinnedPosition = sourceIndex;
+                    source.pinned = true;
+                    auto pinnedEnd = std::find_if(sources.begin(), sources.end(),
+                        [](IndexSource const& item) { return !item.pinned; });
+                    sources.erase(sources.begin() + sourceIndex);
+                    auto insertAt = std::find_if(sources.begin(), sources.end(),
+                        [](IndexSource const& item) { return !item.pinned; });
+                    sources.insert(insertAt, source);
+                } else {
+                    source.pinned = false;
+                    sources.erase(sources.begin() + sourceIndex);
+                    auto insertAt = std::min(
+                        std::max(source.unpinnedPosition, 0),
+                        static_cast<int>(sources.size())
+                    );
+                    auto firstUnpinned = std::find_if(sources.begin(), sources.end(),
+                        [](IndexSource const& item) { return !item.pinned; });
+                    auto pinnedCount = static_cast<int>(std::distance(sources.begin(), firstUnpinned));
+                    insertAt = std::max(insertAt, pinnedCount);
+                    sources.insert(sources.begin() + insertAt, source);
+                }
+                // Recalculate the selected index by identity (API endpoint).
+                selected = 0;
+                if (i < sources.size()) {
+                    auto it = std::find_if(sources.begin(), sources.end(),
+                        [&](IndexSource const& item) { return item.apiURL == source.apiURL; });
+                    if (it != sources.end()) selected = static_cast<int>(std::distance(sources.begin(), it));
+                }
                 save();
                 refresh();
                 });
