@@ -562,7 +562,7 @@ namespace emi {
     public:
         void show() {
             auto scene = CCScene::create();
-            scene->setID("emi-index-manager-scene");
+            scene->setID("emi-index-browse-scene");
             scene->addChild(this);
             CCDirector::sharedDirector()->pushScene(scene);
         }
@@ -804,7 +804,7 @@ namespace emi {
     public:
         void show() {
             auto scene = CCScene::create();
-            scene->setID("emi-index-browse-scene");
+            scene->setID("emi-index-manager-scene");
             scene->addChild(this);
             CCDirector::sharedDirector()->pushScene(scene);
         }
