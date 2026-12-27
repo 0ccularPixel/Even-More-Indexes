@@ -71,6 +71,10 @@ namespace emi {
         if (selected < 0 || selected >= static_cast<int>(sources.size())) selected = 0;
         enabled = Mod::get()->getSavedValue<bool>("even-more-enabled", false);
         unverified = Mod::get()->getSavedValue<bool>("unverified-enabled", false);
+        // These filters are mutually exclusive; repair stale or manually edited saved state.
+        if (enabled && Mod::get()->getSavedValue<bool>("alt-index-enabled", false)) {
+            Mod::get()->setSavedValue("alt-index-enabled", false);
+        }
     }
 
     static std::string normalizeGitHubRepo(std::string url) {
