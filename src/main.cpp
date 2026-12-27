@@ -920,11 +920,15 @@ namespace emi {
                 addButton("Unpin Selected", 255.f, 150.f, [] { pinSelectedSource(false); });
                 addButton("Move to Top", 105.f, 105.f, [] { moveSelectedToGroupTop(); });
                 addButton("Clear Pins", 255.f, 105.f, [] { unpinAllSources(); });
-            } else {
+            } else if (m_tab == 2) {
                 addButton("Diagnostics", 105.f, 195.f, [] { copyDiagnosticsReport(); });
                 addButton("Health Details", 255.f, 195.f, [] { showSelectedHealth(); });
                 addButton("Remove Offline", 105.f, 150.f, [] { removeUnavailableSources(); });
-            }
+            } else {
+                addButton("Connections", 105.f, 195.f, [] { copyDiagnosticsReport(); });
+                addButton("Active Health", 255.f, 195.f, [] { showSelectedHealth(); });
+                addButton("Open Active API", 105.f, 150.f, [] { openActiveAPI(); });
+            } }
         }
         bool init() {
             if (!Popup::init(360.f, 285.f)) return false;
@@ -933,7 +937,9 @@ namespace emi {
             auto addTab = [&](char const* label, int index) {
                 tabs->addChild(CCMenuItemExt::createSpriteExtra(ButtonSprite::create(label, "goldFont.fnt", "GJ_button_01.png", .48f), [this, index](auto) { m_tab = index; buildTab(); }));
             };
-            addTab("Sharing", 0); addTab("Order", 1); addTab("Health", 2); tabs->updateLayout(); m_mainLayer->addChild(tabs);
+            addTab("Sharing", 0); addTab("Order", 1); addTab("Health", 2);
+            if (Mod::get()->getSettingValue<bool>("developer-mode")) addTab("Developer", 3);
+            tabs->updateLayout(); m_mainLayer->addChild(tabs);
             buildTab(); return true;
         }
     public:
@@ -960,11 +966,6 @@ namespace emi {
         ScrollLayer* m_list = nullptr;
         NineSlice* m_listBackground = nullptr;
         CCMenu* m_footer = nullptr;
-        bool m_editMode = false;
-        std::vector<TextInput*> m_editNames;
-        std::vector<TextInput*> m_editURLs;
-        std::vector<IndexSource> m_editOriginal;
-        int m_editOriginalSelected = 0;
 
         void refresh() {
             save();
@@ -1361,11 +1362,6 @@ namespace emi {
                 if (auto node = m_mainLayer->getChildByID(id)) m_mainLayer->removeChild(node, true);
             }
             auto footer = CCMenu::create(); footer->setID("emi-index-manager-footer"); footer->setPosition({m_mainLayer->getContentWidth() / 2.f, 22.f}); m_mainLayer->addChild(footer); m_footer = footer;
-            if (m_editMode) {
-                footer->addChild(CCMenuItemExt::createSpriteExtra(ButtonSprite::create("Cancel", "goldFont.fnt", "GJ_button_01.png", .6f), [this](auto) { cancelEdit(); }));
-                footer->addChild(CCMenuItemExt::createSpriteExtra(ButtonSprite::create("Save", "goldFont.fnt", "GJ_button_01.png", .6f), [this](auto) { saveEdits(); }));
-                footer->updateLayout(); return;
-            }
             auto addMenu = CCMenu::create(); addMenu->setID("emi-index-add-menu"); addMenu->setPosition({417.f, 7.f});
             auto addIcon = CCSprite::createWithSpriteFrameName("geode.loader/file-add.png");
             auto add = CCMenuItemExt::createSpriteExtra(addIcon, [this](auto) { auto editor = SourceEditorPopup::create(-1, [this] { refresh(); }); if (editor) editor->show(); });
@@ -1389,177 +1385,6 @@ namespace emi {
             auto exportIcon = CCSprite::createWithSpriteFrameName("GJ_exportBtn_001.png"); auto exportItem = CCMenuItemExt::createSpriteExtra(exportIcon, [](auto) { exportBackup(); });
             exportItem->setID("emi-index-export"); if (exportIcon) exportIcon->setScale(.48f); exportItem->m_scaleMultiplier = 1.2f; exportMenu->addChild(exportItem); m_mainLayer->addChild(exportMenu);
         }
-        void beginEdit(bool takeSnapshot = true) {
-            m_editMode = true;
-            setTitle("Edit Indexes");
-            m_editNames.clear();
-            m_editURLs.clear();
-            if (m_list) {
-                m_mainLayer->removeChild(m_list, true);
-                m_list = nullptr;
-            }
-            if (m_listBackground) {
-                m_mainLayer->removeChild(m_listBackground, true);
-                m_listBackground = nullptr;
-            }
-            auto scroll = ScrollLayer::create(CCSize{320.f, 170.f}, true, true);
-            scroll->setPosition({180.f, 149.f});
-            scroll->setID("emi-index-scroll-frame");
-            scroll->m_contentLayer->setPosition({0.f, 111.f});
-            scroll->m_contentLayer->setID("emi-index-scroll-content");
-            scroll->m_contentLayer->setLayout(ColumnLayout::create()->setGap(8.f)->setAxisReverse(true));
-
-            if (takeSnapshot) {
-                m_editOriginal = sources;
-                m_editOriginalSelected = selected;
-            }
-            for (size_t i = 0; i < sources.size(); ++i) {
-                auto row = CCNode::create();
-                row->setAnchorPoint({0.f, 0.f});
-                row->setContentSize({320.f, 76.f});
-                row->setID(fmt::format("emi-index-row-{}", i));
-                auto number = CCLabelBMFont::create(fmt::format("#{}", i + 1).c_str(), "goldFont.fnt");
-                number->setID(fmt::format("emi-index-number-{}", i));
-                number->setScale(.4f);
-                number->setAnchorPoint({0.f, .5f});
-                number->setPosition({4.f, 65.f});
-                row->addChild(number);
-
-                auto name = TextInput::create(230.f, "Display name");
-                name->setID(fmt::format("emi-index-name-{}", i));
-                name->setLabel("Name:");
-                name->getCaptionLabel()->setFont("goldFont.fnt");
-                name->setMaxCharCount(64);
-                name->setString(sources[i].name);
-                name->setPosition({125.f, 47.f});
-                row->addChild(name);
-
-                auto api = TextInput::create(230.f, "https://index.example.com");
-                api->setID(fmt::format("emi-index-api-{}", i));
-                api->setLabel("API URL:");
-                api->getCaptionLabel()->setFont("goldFont.fnt");
-                api->setMaxCharCount(256);
-                api->setCommonFilter(CommonFilter::Text);
-                api->setString(sources[i].apiURL);
-                api->setPosition({125.f, 12.f});
-                row->addChild(api);
-                m_editNames.push_back(name);
-                m_editURLs.push_back(api);
-
-                CCNode* deleteIcon = CCSprite::createWithSpriteFrameName("delete-button.png");
-                if (!deleteIcon) deleteIcon = CCSprite::createWithSpriteFrameName("delete-button");
-                if (!deleteIcon) deleteIcon = CCLabelBMFont::create("X", "bigFont.fnt");
-                auto deleteButton = CCMenuItemExt::createSpriteExtra(deleteIcon, [this, i](auto) {
-                    if (i >= sources.size()) return;
-                    createQuickPopup(
-                        "Delete Index",
-                        fmt::format("Are you sure you want to delete \"{}\" from your index list?", sources[i].name),
-                        "Cancel", "Delete",
-                        [this, i](FLAlertLayer*, bool confirmed) {
-                            if (!confirmed || i >= sources.size()) return;
-                            for (size_t j = 0; j < sources.size(); ++j) {
-                                if (j == i) continue;
-                                if (j < m_editNames.size() && m_editNames[j]) {
-                                    sources[j].name = trim(m_editNames[j]->getString());
-                                    sources[j].apiURL = normalizeAPIBaseURL(m_editURLs[j]->getString());
-                                }
-                            }
-                            auto selectedURL = selected >= 0 && selected < static_cast<int>(sources.size())
-                                ? sources[selected].apiURL : std::string{};
-                            sources.erase(sources.begin() + static_cast<int>(i));
-                            if (sources.empty()) selected = 0;
-                            else {
-                                auto active = std::find_if(sources.begin(), sources.end(),
-                                    [&](IndexSource const& source) { return source.apiURL == selectedURL; });
-                                selected = active == sources.end()
-                                    ? std::min(static_cast<int>(i), static_cast<int>(sources.size()) - 1)
-                                    : static_cast<int>(std::distance(sources.begin(), active));
-                            }
-                            m_editNames.clear();
-                            m_editURLs.clear();
-                            if (m_list) {
-                                m_mainLayer->removeChild(m_list, true);
-                                m_list = nullptr;
-                            }
-                            beginEdit(false);
-                        }
-                    );
-                });
-                deleteButton->setID(fmt::format("emi-index-delete-{}", i));
-                deleteButton->setScale(.55f);
-                deleteButton->setPosition({290.f, 30.f});
-                auto deleteMenu = CCMenu::create();
-                deleteMenu->setAnchorPoint({0.f, 0.f});
-                deleteMenu->setPosition({0.f, 0.f});
-                deleteMenu->setContentSize({320.f, 76.f});
-                deleteMenu->setID(fmt::format("emi-index-delete-menu-{}", i));
-                deleteMenu->addChild(deleteButton);
-                row->addChild(deleteMenu);
-
-                scroll->m_contentLayer->addChild(row);
-            }
-            scroll->m_contentLayer->updateLayout();
-            m_mainLayer->addChild(scroll);
-            m_list = scroll;
-            buildFooter();
-        }
-
-        void cancelEdit() {
-            sources = m_editOriginal;
-            selected = m_editOriginalSelected;
-            m_editOriginal.clear();
-            m_editMode = false;
-            setTitle("Even More Indexes");
-            m_editNames.clear();
-            m_editURLs.clear();
-            m_editOriginal.clear();
-            rebuildList();
-            buildFooter();
-        }
-
-        void saveEdits() {
-            std::vector<IndexSource> updated = sources;
-            std::unordered_set<std::string> seen;
-            for (size_t i = 0; i < updated.size(); ++i) {
-                auto name = trim(m_editNames[i]->getString());
-                auto apiURL = normalizeAPIBaseURL(m_editURLs[i]->getString());
-                auto key = apiURL;
-                std::transform(key.begin(), key.end(), key.begin(),
-                    [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-                if (name.empty() || name.size() > 64 || apiURL.empty()) {
-                    FLAlertLayer::create("Invalid Index",
-                        fmt::format("Index #{} needs a name and a valid HTTPS API base URL.", i + 1), "OK")->show();
-                    return;
-                }
-                if (!seen.insert(key).second) {
-                    FLAlertLayer::create("Duplicate Index",
-                        fmt::format("Index #{} uses an API endpoint that is already listed.", i + 1), "OK")->show();
-                    return;
-                }
-                updated[i].name = name;
-                updated[i].apiURL = apiURL;
-            }
-            sources = std::move(updated);
-            save();
-            m_editMode = false;
-            m_editOriginal.clear();
-            setTitle("Even More Indexes");
-            m_editNames.clear();
-            m_editURLs.clear();
-            rebuildList();
-            buildFooter();
-        }
-
-        void onClose(CCObject* sender) override {
-            if (m_editMode) {
-                sources = m_editOriginal;
-                selected = m_editOriginalSelected;
-                m_editOriginal.clear();
-                m_editMode = false;
-            }
-            Popup::onClose(sender);
-        }
-
         bool init() {
             if (!Popup::init(420.f, 280.f)) return false;
             setTitle("Even More Indexes");
