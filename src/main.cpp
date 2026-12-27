@@ -441,9 +441,122 @@ namespace emi {
     };
 
     class IndexManagerPopup : public Popup {
+        ScrollLayer* m_list = nullptr;
+
         void refresh() {
-            onClose(nullptr);
-            IndexManagerPopup::create()->show();
+            save();
+            rebuildList();
+        }
+
+        void rebuildList() {
+            if (m_list) {
+                m_mainLayer->removeChild(m_list);
+                m_list = nullptr;
+            }
+        auto list = ScrollLayer::create(CCRect(20.f, 55.f, 320.f, 170.f), true, true);
+        list->m_contentLayer->setLayout(ScrollLayer::createDefaultListLayout(7.f));
+
+        for (size_t i = 0; i < sources.size(); ++i) {
+            auto row = CCNode::create();
+            row->setAnchorPoint({0.f, 0.f});
+            row->setContentSize({320.f, 26.f});
+
+            // Keep labels on a plain node and interactive items in their own menu.
+            // CCMenu recalculates its content bounds from menu items, which caused
+            // the row's text to be positioned outside the visible scroll viewport.
+            auto controls = CCMenu::create();
+            controls->setAnchorPoint({0.f, 0.f});
+            controls->setPosition({0.f, 0.f});
+            controls->setContentSize({320.f, 26.f});
+            row->addChild(controls);
+
+            auto check = CCMenuItemExt::createTogglerWithStandardSprites(.55f,
+                [this, i](CCMenuItemToggler*) {
+                selected = static_cast<int>(i);
+                save();
+                refresh();
+                });
+            check->toggle(static_cast<int>(i) == selected);
+            check->setPosition({12.f, 13.f});
+            controls->addChild(check);
+
+            auto displayName = sources[i].name;
+            if (displayName.size() > 30) displayName = displayName.substr(0, 27) + "...";
+            if (static_cast<int>(i) == selected) displayName = "> " + displayName;
+            auto label = CCLabelBMFont::create(displayName.c_str(), "bigFont.fnt");
+            label->setScale(.38f);
+            label->setAnchorPoint({0.f, .5f});
+            label->setPosition({29.f, 13.f});
+            if (static_cast<int>(i) == selected) label->setColor({160, 220, 255});
+            row->addChild(label);
+
+            auto pinIcon = CCSprite::createWithSpriteFrameName("geode.loader/pin.png");
+            if (pinIcon) {
+                pinIcon->setColor(sources[i].pinned ? ccYELLOW : ccWHITE);
+                pinIcon->setOpacity(sources[i].pinned ? 255 : 175);
+            }
+            auto pin = CCMenuItemExt::createSpriteExtra(
+                pinIcon,
+                [this, i](auto) {
+                sources[i].pinned = !sources[i].pinned;
+                save();
+                refresh();
+                });
+            pin->setScale(.5f);
+            pin->setPosition({250.f, 13.f});
+            controls->addChild(pin);
+
+            bool canMoveUp = i > 0;
+            auto upIcon = CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
+            if (upIcon) {
+                upIcon->setRotation(90.f);
+                if (!canMoveUp) {
+                upIcon->setColor({105, 105, 105});
+                upIcon->setOpacity(90);
+                }
+            }
+            auto up = CCMenuItemExt::createSpriteExtra(
+                upIcon,
+                [this, i](auto) {
+                if (i == 0 || i >= sources.size()) return;
+                std::swap(sources[i], sources[i - 1]);
+                if (selected == static_cast<int>(i)) --selected;
+                else if (selected == static_cast<int>(i - 1)) ++selected;
+                save();
+                refresh();
+                });
+            up->setScale(.4f);
+            up->setEnabled(canMoveUp);
+            up->setPosition({280.f, 13.f});
+            controls->addChild(up);
+
+            bool canMoveDown = i + 1 < sources.size();
+            auto downIcon = CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
+            if (downIcon) {
+                downIcon->setRotation(-90.f);
+                if (!canMoveDown) {
+                downIcon->setColor({105, 105, 105});
+                downIcon->setOpacity(90);
+                }
+            }
+            auto down = CCMenuItemExt::createSpriteExtra(
+                downIcon,
+                [this, i](auto) {
+                if (i + 1 >= sources.size() || i >= sources.size()) return;
+                std::swap(sources[i], sources[i + 1]);
+                if (selected == static_cast<int>(i)) ++selected;
+                else if (selected == static_cast<int>(i + 1)) --selected;
+                save();
+                refresh();
+                });
+            down->setScale(.4f);
+            down->setEnabled(canMoveDown);
+            down->setPosition({305.f, 13.f});
+            controls->addChild(down);
+            list->m_contentLayer->addChild(row);
+        }
+        m_mainLayer->addChild(list);
+        m_list = list;
         }
 
         bool init() {
@@ -451,109 +564,7 @@ namespace emi {
             setTitle("Even More Indexes");
 
             auto center = m_mainLayer->getContentWidth() / 2.f;
-            auto list = ScrollLayer::create(CCRect(20.f, 55.f, 320.f, 170.f), true, true);
-            list->m_contentLayer->setLayout(ScrollLayer::createDefaultListLayout(7.f));
-
-            for (size_t i = 0; i < sources.size(); ++i) {
-                auto row = CCNode::create();
-                row->setAnchorPoint({0.f, 0.f});
-                row->setContentSize({320.f, 26.f});
-
-                // Keep labels on a plain node and interactive items in their own menu.
-                // CCMenu recalculates its content bounds from menu items, which caused
-                // the row's text to be positioned outside the visible scroll viewport.
-                auto controls = CCMenu::create();
-                controls->setAnchorPoint({0.f, 0.f});
-                controls->setPosition({0.f, 0.f});
-                controls->setContentSize({320.f, 26.f});
-                row->addChild(controls);
-
-                auto check = CCMenuItemExt::createTogglerWithStandardSprites(.55f,
-                    [this, i](CCMenuItemToggler*) {
-                        selected = static_cast<int>(i);
-                        save();
-                        refresh();
-                    });
-                check->toggle(static_cast<int>(i) == selected);
-                check->setPosition({12.f, 13.f});
-                controls->addChild(check);
-
-                auto displayName = sources[i].name;
-                if (displayName.size() > 30) displayName = displayName.substr(0, 27) + "...";
-                if (static_cast<int>(i) == selected) displayName = "> " + displayName;
-                auto label = CCLabelBMFont::create(displayName.c_str(), "bigFont.fnt");
-                label->setScale(.38f);
-                label->setAnchorPoint({0.f, .5f});
-                label->setPosition({29.f, 13.f});
-                if (static_cast<int>(i) == selected) label->setColor({160, 220, 255});
-                row->addChild(label);
-
-                auto pinIcon = CCSprite::createWithSpriteFrameName("geode.loader/pin.png");
-                if (pinIcon) {
-                    pinIcon->setColor(sources[i].pinned ? ccYELLOW : ccWHITE);
-                    pinIcon->setOpacity(sources[i].pinned ? 255 : 175);
-                }
-                auto pin = CCMenuItemExt::createSpriteExtra(
-                    pinIcon,
-                    [this, i](auto) {
-                        sources[i].pinned = !sources[i].pinned;
-                        save();
-                        refresh();
-                    });
-                pin->setScale(.5f);
-                pin->setPosition({250.f, 13.f});
-                controls->addChild(pin);
-
-                bool canMoveUp = i > 0;
-                auto upIcon = CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
-                if (upIcon) {
-                    upIcon->setRotation(90.f);
-                    if (!canMoveUp) {
-                        upIcon->setColor({105, 105, 105});
-                        upIcon->setOpacity(90);
-                    }
-                }
-                auto up = CCMenuItemExt::createSpriteExtra(
-                    upIcon,
-                    [this, i](auto) {
-                        if (i == 0 || i >= sources.size()) return;
-                        std::swap(sources[i], sources[i - 1]);
-                        if (selected == static_cast<int>(i)) --selected;
-                        else if (selected == static_cast<int>(i - 1)) ++selected;
-                        save();
-                        refresh();
-                    });
-                up->setScale(.4f);
-                up->setEnabled(canMoveUp);
-                up->setPosition({280.f, 13.f});
-                controls->addChild(up);
-
-                bool canMoveDown = i + 1 < sources.size();
-                auto downIcon = CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
-                if (downIcon) {
-                    downIcon->setRotation(-90.f);
-                    if (!canMoveDown) {
-                        downIcon->setColor({105, 105, 105});
-                        downIcon->setOpacity(90);
-                    }
-                }
-                auto down = CCMenuItemExt::createSpriteExtra(
-                    downIcon,
-                    [this, i](auto) {
-                        if (i + 1 >= sources.size() || i >= sources.size()) return;
-                        std::swap(sources[i], sources[i + 1]);
-                        if (selected == static_cast<int>(i)) ++selected;
-                        else if (selected == static_cast<int>(i + 1)) --selected;
-                        save();
-                        refresh();
-                    });
-                down->setScale(.4f);
-                down->setEnabled(canMoveDown);
-                down->setPosition({305.f, 13.f});
-                controls->addChild(down);
-                list->m_contentLayer->addChild(row);
-            }
-            m_mainLayer->addChild(list);
+            rebuildList();
 
             auto footer = CCMenu::create();
             footer->setPosition({center, 22.f});
