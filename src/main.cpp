@@ -636,7 +636,7 @@ namespace emi {
         auto list = ScrollLayer::create(CCSize{380.f, 170.f}, true, true);
         list->setPosition({210.f, 149.f});
         list->setID("emi-index-scroll-frame");
-        auto listStencil = NineSlice::create("black-square.png"_spr);
+        auto listStencil = NineSlice::create("geode.loader/black-square.png");
         if (listStencil) {
             listStencil->setContentSize({380.f, 170.f});
             list->setStencil(listStencil);
@@ -910,8 +910,9 @@ namespace emi {
             edit->setPosition({338.f, 13.f});
             controls->addChild(edit);
 
-            // delete-white.png is a Geode APISheet resource.
-            CCNode* deleteIcon = CCSprite::createWithSpriteFrameName("geode.loader/delete-white.png");
+            // Original UI used the loader atlas frame lookup, not a mod-resource lookup.
+            CCNode* deleteIcon = CCSprite::createWithSpriteFrameName("delete-button.png");
+            if (!deleteIcon) deleteIcon = CCSprite::createWithSpriteFrameName("delete-button");
             auto remove = CCMenuItemExt::createSpriteExtra(deleteIcon, [this, i](auto) {
                 if (i >= sources.size()) return;
                 createQuickPopup(
@@ -987,7 +988,7 @@ namespace emi {
                 actions->setID("emi-index-manager-actions");
                 actions->setPosition({m_mainLayer->getContentWidth() - 48.f, 22.f});
                 actions->setLayout(RowLayout::create()->setGap(10.f));
-                // file-add.png is the Geode APISheet add-file/add-mod icon.
+                // Original working loader-atlas lookup.
                 CCNode* addIcon = CCSprite::createWithSpriteFrameName("geode.loader/add-mod-button.png");
                 auto add = CCMenuItemExt::createSpriteExtra(addIcon, [this](auto) {
                     auto editor = SourceEditorPopup::create(-1, [this] {
