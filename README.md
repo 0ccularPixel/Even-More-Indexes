@@ -12,7 +12,9 @@ Even More Indexes adds a multi-source index selector to Geode's native mod-brows
 - Persists the source list, selected source, pin state, and filter toggles.
 - Adds GitHub repository sources with a display name and list priority.
 - Validates repository URLs, normalizes trailing slashes and `.git` suffixes, rejects duplicate repositories, and limits display names.
-- Supports editing an individual source, changing its priority, pinning, selecting, and moving sources up or down.
+- Supports editing individual sources, changing priority, pinning, selecting, and moving sources up or down.
+- Includes a scrollable source manager and a bulk editor with separate Name and Repo fields for every source.
+- Warns before discarding unsaved changes in both the bulk editor and the single-source Add/Edit dialog.
 - Caps the saved source list at 32 entries and sanitizes invalid/duplicate persisted repositories on load.
 - Refreshes the manager after row actions without stacking duplicate manager popups.
 
