@@ -623,7 +623,7 @@ namespace emi {
         // Position that frame explicitly in the popup's coordinate space.
         // Use Geode's own rounded black-square resource as a NineSlice.
         // It must sit above Popup's full-size background to remain visible.
-        auto listBackground = NineSlice::create("black-square.png"_spr);
+        auto listBackground = NineSlice::create("geode.loader/black-square.png");
         if (listBackground) {
             listBackground->setContentSize({380.f, 170.f});
             listBackground->setPosition({210.f, 149.f});
@@ -896,7 +896,7 @@ namespace emi {
             down->setPosition({307.f, 13.f});
             controls->addChild(down);
 
-            // GJ_editBtn_001.png is declared by the game sheet plist.
+            // Use the original game-atlas frame lookup (not a mod-resource "_spr" lookup).
             CCNode* editIcon = CCSprite::createWithSpriteFrameName("GJ_editBtn_001.png");
             auto edit = CCMenuItemExt::createSpriteExtra(editIcon, [this, i](auto) {
                 if (i >= sources.size()) return;
@@ -911,7 +911,7 @@ namespace emi {
             controls->addChild(edit);
 
             // delete-white.png is a Geode APISheet resource.
-            CCNode* deleteIcon = CCSprite::createWithSpriteFrameName("delete-white.png"_spr);
+            CCNode* deleteIcon = CCSprite::createWithSpriteFrameName("geode.loader/delete-white.png");
             auto remove = CCMenuItemExt::createSpriteExtra(deleteIcon, [this, i](auto) {
                 if (i >= sources.size()) return;
                 createQuickPopup(
@@ -988,7 +988,7 @@ namespace emi {
                 actions->setPosition({m_mainLayer->getContentWidth() - 48.f, 22.f});
                 actions->setLayout(RowLayout::create()->setGap(10.f));
                 // file-add.png is the Geode APISheet add-file/add-mod icon.
-                CCNode* addIcon = CCSprite::createWithSpriteFrameName("file-add.png"_spr);
+                CCNode* addIcon = CCSprite::createWithSpriteFrameName("geode.loader/add-mod-button.png");
                 auto add = CCMenuItemExt::createSpriteExtra(addIcon, [this](auto) {
                     auto editor = SourceEditorPopup::create(-1, [this] {
                         refresh();
@@ -999,7 +999,8 @@ namespace emi {
                 add->setScale(.65f);
                 actions->addChild(add);
 
-                CCNode* refreshIcon = CCSprite::createWithSpriteFrameName("reload.png"_spr);
+                CCNode* refreshIcon = CCSprite::createWithSpriteFrameName("GJ_updateBtn_001.png");
+                if (!refreshIcon) refreshIcon = CCSprite::createWithSpriteFrameName("GJ_reloadBtn_001.png");
                 auto reload = CCMenuItemExt::createSpriteExtra(refreshIcon, [this](auto) {
                     refresh();
                 });
