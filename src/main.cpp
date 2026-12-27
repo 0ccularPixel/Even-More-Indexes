@@ -737,7 +737,7 @@ namespace emi {
                 add->setScale(.72f);
             }
             add->setID("emi-index-manual-add");
-            add->setPosition({330.f, 254.f});
+            add->setPosition({340.f, 260.f});
             auto corner = CCMenu::create();
             corner->setPosition({0.f, 0.f});
             corner->addChild(add);
