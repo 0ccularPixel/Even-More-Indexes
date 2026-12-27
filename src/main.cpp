@@ -466,6 +466,10 @@ namespace emi {
 
     class IndexManagerPopup : public Popup {
         ScrollLayer* m_list = nullptr;
+        CCMenu* m_footer = nullptr;
+        bool m_editMode = false;
+        std::vector<TextInput*> m_editNames;
+        std::vector<TextInput*> m_editURLs;
 
         void refresh() {
             save();
@@ -632,6 +636,138 @@ namespace emi {
         m_list = list;
         }
 
+        void buildFooter() {
+            if (m_footer) {
+                m_mainLayer->removeChild(m_footer, true);
+                m_footer = nullptr;
+            }
+            auto footer = CCMenu::create();
+            footer->setID("emi-index-manager-footer");
+            footer->setPosition({m_mainLayer->getContentWidth() / 2.f, 22.f});
+            footer->setLayout(RowLayout::create()->setGap(12.f));
+            if (m_editMode) {
+                footer->addChild(CCMenuItemExt::createSpriteExtra(
+                    ButtonSprite::create("Cancel", "goldFont.fnt", "GJ_button_01.png", .6f),
+                    [this](auto) { cancelEdit(); }));
+                footer->addChild(CCMenuItemExt::createSpriteExtra(
+                    ButtonSprite::create("Save", "goldFont.fnt", "GJ_button_01.png", .6f),
+                    [this](auto) { saveEdits(); }));
+            } else {
+                footer->addChild(CCMenuItemExt::createSpriteExtra(
+                    ButtonSprite::create("Close", "goldFont.fnt", "GJ_button_01.png", .6f),
+                    [this](auto) { onClose(nullptr); }));
+                footer->addChild(CCMenuItemExt::createSpriteExtra(
+                    ButtonSprite::create("Edit", "goldFont.fnt", "GJ_button_01.png", .6f),
+                    [this](auto) { beginEdit(); }));
+                footer->addChild(CCMenuItemExt::createSpriteExtra(
+                    ButtonSprite::create("Add", "goldFont.fnt", "GJ_button_01.png", .6f),
+                    [this](auto) {
+                        auto editor = SourceEditorPopup::create(-1, [this] {
+                            rebuildList();
+                            buildFooter();
+                        });
+                        if (editor) {
+                            onClose(nullptr);
+                            editor->show();
+                        }
+                    }));
+            }
+            footer->updateLayout();
+            m_mainLayer->addChild(footer);
+            m_footer = footer;
+        }
+
+        void beginEdit() {
+            m_editMode = true;
+            m_editNames.clear();
+            m_editURLs.clear();
+            if (m_list) {
+                m_mainLayer->removeChild(m_list, true);
+                m_list = nullptr;
+            }
+            auto scroll = ScrollLayer::create(CCSize{320.f, 170.f}, true, true);
+            scroll->setPosition({180.f, 149.f});
+            scroll->setID("emi-index-scroll-frame");
+            scroll->m_contentLayer->setPosition({0.f, 111.f});
+            scroll->m_contentLayer->setID("emi-index-scroll-content");
+            scroll->m_contentLayer->setLayout(ColumnLayout::create()->setGap(8.f)->setAxisReverse(true));
+
+            for (size_t i = 0; i < sources.size(); ++i) {
+                auto row = CCNode::create();
+                row->setContentSize({320.f, 76.f});
+                row->setID(fmt::format("emi-index-row-{}", i));
+                auto number = CCLabelBMFont::create(fmt::format("#{}", i + 1).c_str(), "goldFont.fnt");
+                number->setID(fmt::format("emi-index-number-{}", i));
+                number->setScale(.4f);
+                number->setAnchorPoint({0.f, .5f});
+                number->setPosition({4.f, 65.f});
+                row->addChild(number);
+
+                auto name = TextInput::create(285.f, "Display name");
+                name->setID(fmt::format("emi-index-name-{}", i));
+                name->setLabel("Name:");
+                name->setMaxCharCount(64);
+                name->setString(sources[i].name);
+                name->setPosition({160.f, 47.f});
+                row->addChild(name);
+
+                auto api = TextInput::create(285.f, "https://index.example.com");
+                api->setID(fmt::format("emi-index-api-{}", i));
+                api->setLabel("API URL:");
+                api->setMaxCharCount(256);
+                api->setCommonFilter(CommonFilter::Text);
+                api->setString(sources[i].apiURL);
+                api->setPosition({160.f, 12.f});
+                row->addChild(api);
+                m_editNames.push_back(name);
+                m_editURLs.push_back(api);
+                scroll->m_contentLayer->addChild(row);
+            }
+            scroll->m_contentLayer->updateLayout();
+            m_mainLayer->addChild(scroll);
+            m_list = scroll;
+            buildFooter();
+        }
+
+        void cancelEdit() {
+            m_editMode = false;
+            m_editNames.clear();
+            m_editURLs.clear();
+            rebuildList();
+            buildFooter();
+        }
+
+        void saveEdits() {
+            std::vector<IndexSource> updated = sources;
+            std::unordered_set<std::string> seen;
+            for (size_t i = 0; i < updated.size(); ++i) {
+                auto name = trim(m_editNames[i]->getString());
+                auto apiURL = normalizeAPIBaseURL(m_editURLs[i]->getString());
+                auto key = apiURL;
+                std::transform(key.begin(), key.end(), key.begin(),
+                    [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+                if (name.empty() || name.size() > 64 || apiURL.empty()) {
+                    FLAlertLayer::create("Invalid Index",
+                        fmt::format("Index #{} needs a name and a valid HTTPS API base URL.", i + 1), "OK")->show();
+                    return;
+                }
+                if (!seen.insert(key).second) {
+                    FLAlertLayer::create("Duplicate Index",
+                        fmt::format("Index #{} uses an API endpoint that is already listed.", i + 1), "OK")->show();
+                    return;
+                }
+                updated[i].name = name;
+                updated[i].apiURL = apiURL;
+            }
+            sources = std::move(updated);
+            save();
+            m_editMode = false;
+            m_editNames.clear();
+            m_editURLs.clear();
+            rebuildList();
+            buildFooter();
+        }
+
         bool init() {
             if (!Popup::init(360.f, 280.f)) return false;
             setTitle("Even More Indexes");
@@ -639,29 +775,7 @@ namespace emi {
             auto center = m_mainLayer->getContentWidth() / 2.f;
             rebuildList();
 
-            auto footer = CCMenu::create();
-            footer->setPosition({center, 22.f});
-            footer->setLayout(RowLayout::create()->setGap(12.f));
-            footer->addChild(CCMenuItemExt::createSpriteExtra(
-                ButtonSprite::create("Close", "goldFont.fnt", "GJ_button_01.png", .6f),
-                [this](auto) { onClose(nullptr); }));
-            footer->addChild(CCMenuItemExt::createSpriteExtra(
-                ButtonSprite::create("Edit", "goldFont.fnt", "GJ_button_01.png", .6f),
-                [this](auto) {
-                    if (sources.empty()) return;
-                    auto editor = BulkEditPopup::create([] { IndexManagerPopup::create()->show(); });
-                    onClose(nullptr);
-                    if (editor) editor->show();
-                }));
-            footer->addChild(CCMenuItemExt::createSpriteExtra(
-                ButtonSprite::create("Add", "goldFont.fnt", "GJ_button_01.png", .6f),
-                [this](auto) {
-                    auto editor = SourceEditorPopup::create(-1, [] { IndexManagerPopup::create()->show(); });
-                    onClose(nullptr);
-                    if (editor) editor->show();
-                }));
-            footer->updateLayout();
-            m_mainLayer->addChild(footer);
+            buildFooter();
             return true;
         }
 
