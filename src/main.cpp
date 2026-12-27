@@ -275,6 +275,14 @@ namespace emi {
         }
     }
 
+    static void openActiveAPI() {
+        if (selected < 0 || selected >= static_cast<int>(sources.size())) {
+            FLAlertLayer::create("No Active Index", "There is no selected index to open.", "OK")->show();
+            return;
+        }
+        utils::web::openLinkInBrowser(sources[selected].apiURL);
+    }
+
     static void exportBackup() {
         if (utils::clipboard::write(createBackup())) {
             FLAlertLayer::create("Backup Copied",
@@ -799,15 +807,18 @@ namespace emi {
 
             auto actions = CCMenu::create();
             actions->setPosition({center, 42.f});
-            actions->setLayout(RowLayout::create()->setGap(7.f));
+            actions->setLayout(RowLayout::create()->setGap(5.f));
             actions->addChild(CCMenuItemExt::createSpriteExtra(
-                ButtonSprite::create("Copy URL", "goldFont.fnt", "GJ_button_01.png", .48f),
+                ButtonSprite::create("Open API", "goldFont.fnt", "GJ_button_01.png", .44f),
+                [](auto) { openActiveAPI(); }));
+            actions->addChild(CCMenuItemExt::createSpriteExtra(
+                ButtonSprite::create("Copy URL", "goldFont.fnt", "GJ_button_01.png", .44f),
                 [](auto) { copyActiveURL(); }));
             actions->addChild(CCMenuItemExt::createSpriteExtra(
-                ButtonSprite::create("Export", "goldFont.fnt", "GJ_button_01.png", .48f),
+                ButtonSprite::create("Export", "goldFont.fnt", "GJ_button_01.png", .44f),
                 [](auto) { exportBackup(); }));
             actions->addChild(CCMenuItemExt::createSpriteExtra(
-                ButtonSprite::create("Restore", "goldFont.fnt", "GJ_button_01.png", .48f),
+                ButtonSprite::create("Restore", "goldFont.fnt", "GJ_button_01.png", .44f),
                 [](auto) { restoreBackup(); }));
             actions->updateLayout();
             m_mainLayer->addChild(actions);
