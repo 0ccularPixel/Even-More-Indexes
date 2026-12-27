@@ -1,6 +1,7 @@
 #include <Geode/Geode.hpp>
 #include <Geode/ui/GeodeUI.hpp>
 #include <Geode/ui/Popup.hpp>
+#include <Geode/ui/LazySprite.hpp>
 #include <Geode/ui/TextInput.hpp>
 #include <Geode/ui/ScrollLayer.hpp>
 #include <Geode/utils/web.hpp>
@@ -353,35 +354,18 @@ namespace emi {
 
         static void loadLogo(std::string url, CCNode* row, CCLabelBMFont* fallback) {
             if (url.empty() || !row || !fallback) return;
-            Ref<CCNode> rowRef = row;
+            auto logo = LazySprite::create({48.f, 48.f}, false);
+            if (!logo) return;
+            logo->setAutoResize(true);
+            logo->setPosition({34.f, 45.f});
             Ref<CCLabelBMFont> fallbackRef = fallback;
-            async::spawn(web::WebRequest().get(url),
-                [rowRef, fallbackRef](web::WebResponse response) {
-                    if (!response.ok() || !rowRef || !fallbackRef) return;
-                    auto const& bytes = response.data();
-                    if (bytes.empty()) return;
-                    auto image = new CCImage();
-                    if (!image->initWithImageData(bytes.data(), static_cast<int>(bytes.size()))) {
-                        image->release();
-                        return;
-                    }
-                    auto texture = new CCTexture2D();
-                    if (!texture->initWithImage(image)) {
-                        image->release();
-                        texture->release();
-                        return;
-                    }
-                    image->release();
-                    auto sprite = CCSprite::createWithTexture(texture);
-                    texture->release();
-                    if (!sprite || !rowRef) return;
-                    auto size = sprite->getContentSize();
-                    if (size.width <= 0.f || size.height <= 0.f) return;
-                    sprite->setScale(std::min(44.f / size.width, 44.f / size.height));
-                    sprite->setPosition({34.f, 43.f});
-                    rowRef->addChild(sprite, 3);
-                    rowRef->removeChild(fallbackRef, true);
-                });
+            logo->setLoadCallback([logo, fallbackRef](Result<> result) {
+                if (result && fallbackRef) {
+                    if (auto parent = fallbackRef->getParent()) parent->removeChild(fallbackRef, true);
+                }
+            });
+            row->addChild(logo, 3);
+            logo->loadFromUrl(url);
         }
 
         bool init(std::function<void()> onReturn) {
@@ -909,11 +893,11 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
                 CCFadeOut::create(.5f),
                 nullptr
             ));
-            createQuickPopup(
+            FLAlertLayer::create(
                 "Welcome to Even More Indexes",
-                "You can open the index manager from the Search Filters panel. The Indexes button is beside the main enable checkbox; the highlight will point it out.",
-                "Got it", nullptr
-            );
+                "You can open the index manager from the Search Filters panel. The Indexes button is beside the main enable checkbox; the highlight points it out.",
+                "Got it"
+            )->show();
         }
 
         if (Loader::get()->isModLoaded("lil2kki.open-geode-index-2.2091")) {
