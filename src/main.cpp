@@ -904,14 +904,21 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
             hint->setScale(.42f);
             hint->setPosition({125.f, 64.f});
             marker->addChild(hint);
-            marker->setOpacity(0);
             m_buttonMenu->addChild(marker, 1000);
-            marker->runAction(CCSequence::create(
-                CCFadeIn::create(.25f),
-                CCDelayTime::create(5.f),
-                CCFadeOut::create(.5f),
-                nullptr
-            ));
+            auto tutorialFade = [] {
+                return CCSequence::create(
+                    CCFadeIn::create(.25f),
+                    CCDelayTime::create(5.f),
+                    CCFadeOut::create(.5f),
+                    nullptr
+                );
+            };
+            if (pointer) {
+                pointer->setOpacity(0);
+                pointer->runAction(tutorialFade());
+            }
+            hint->setOpacity(0);
+            hint->runAction(tutorialFade());
             FLAlertLayer::create(
                 "Welcome to Even More Indexes",
                 "You can open the index manager from the Search Filters panel. The Indexes button is beside the main enable checkbox; the highlight points it out.",
