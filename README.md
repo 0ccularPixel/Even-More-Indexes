@@ -11,26 +11,24 @@ Even More Indexes adds a multi-source index selector to Geode's native mod-brows
 - Keeps Unverified Mods independent.
 - Persists the source list, selected source, pin state, and filter toggles.
 - Adds API-compatible index endpoint sources with a display name and list priority.
-- Validates HTTPS API base URLs, normalizes trailing slashes and `.git` suffixes, rejects duplicate repositories, and limits display names.
+- Validates HTTPS API base URLs, normalizes trailing slashes, rejects duplicate endpoints, and limits display names.
 - Supports editing individual sources, changing priority, pinning, selecting, and moving sources up or down.
-- Includes a scrollable source manager and a bulk editor with separate Name and Repo fields for every source.
+- Includes a scrollable source manager and a bulk editor with separate Name and API URL fields for every source.
 - Warns before discarding unsaved changes in the bulk editor and Add dialog.
-- Caps the saved source list at 32 entries and sanitizes invalid/duplicate persisted repositories on load.
+- Caps the saved source list at 32 entries and sanitizes invalid/duplicate persisted endpoints on load.
 - Refreshes the manager after row actions without stacking duplicate manager popups.
 
 ## Still required before release
 
-- Implement the requested bulk edit screen (two fields per source) and unsaved-changes confirmation.
-- Make long source lists navigable with a scrollable manager.
-- Implement source-format adapters. The native browser consumes Geode's v1 API schema; API-compatible index endpoint search and Releases are a different protocol. See [the adapter design](docs/INDEX_ADAPTERS.md).
-- Preserve Geode's native mod detail, compatibility, download, and update flow when a source adapter is active.
+- Verify source endpoint compatibility for list/search, mod details, versions, compatibility, logos, updates, and downloads. See [the API routing design](docs/INDEX_ADAPTERS.md).
+- Test the Open Geode Index special handling for unverified mods and update checks against the current server implementation.
 - Verify the filter-button placement across supported screen sizes and platforms.
 - Run a real Geode 6.2.0 CMake build and fix any SDK/compiler diagnostics.
 - Compile and test against the Geode 6.2.0 SDK on Windows and Android.
 
 ## Important compatibility note
 
-This project deliberately does not rewrite Geode API requests to arbitrary GitHub URLs. That would send native Geode API requests to endpoints that do not implement Geode's catalog schema and could break browsing or installation. The source adapters must be implemented and validated before custom sources are activated for native catalog requests.
+Sources are HTTPS origins for servers that already implement the Geode-compatible API. Even More Indexes redirects Geode's native API requests to the selected origin, following Open Geode Index's request-interception approach. A GitHub repository URL is not a valid source.
 
 ## Build
 
