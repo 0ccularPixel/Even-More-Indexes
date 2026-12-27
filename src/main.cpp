@@ -804,6 +804,144 @@ namespace emi {
         );
     }
 
+    static std::string buildDiagnosticsReport() {
+        std::ostringstream out;
+        out << "Even More Indexes diagnostics\n";
+        out << "Custom index routing: " << (enabled ? "enabled" : "disabled") << "\n";
+        out << "Unverified mods: " << (unverified ? "enabled" : "disabled") << "\n";
+        out << "Health checks: " << (Mod::get()->getSettingValue<bool>("check-index-health") ? "enabled" : "disabled") << "\n";
+        out << "Sources: " << sources.size() << "/" << MAX_SOURCES << "\n";
+        for (size_t i = 0; i < sources.size(); ++i) {
+            auto const& source = sources[i];
+            auto report = healthReports.find(source.apiURL);
+            out << (i == static_cast<size_t>(selected) ? "* " : "  ");
+            out << (i + 1) << ". " << source.name << " | " << source.apiURL;
+            out << " | " << (source.pinned ? "pinned" : "unpinned");
+            if (report != healthReports.end()) {
+                out << " | " << report->second.state
+                    << " | HTTP " << report->second.httpCode
+                    << " | " << report->second.durationMs << " ms";
+                if (!report->second.detail.empty()) out << " | " << report->second.detail;
+            } else {
+                out << " | not checked";
+            }
+            out << "\n";
+        }
+        return out.str();
+    }
+
+    static void copyDiagnosticsReport() {
+        if (utils::clipboard::write(buildDiagnosticsReport())) {
+            FLAlertLayer::create("Diagnostics Copied",
+                "A diagnostic report containing your source list, routing toggles, health results, response codes, and timings was copied. Review it before sharing; it includes your index URLs.",
+                "OK")->show();
+        } else {
+            FLAlertLayer::create("Clipboard Error",
+                "Geode could not write the diagnostic report to the system clipboard.", "OK")->show();
+        }
+    }
+
+    static void removeUnavailableSources() {
+        std::vector<std::string> unavailable;
+        for (auto const& source : sources) {
+            auto report = healthReports.find(source.apiURL);
+            if (report != healthReports.end() &&
+                (report->second.state == "Offline" || report->second.state == "Invalid")) {
+                unavailable.push_back(source.apiURL);
+            }
+        }
+        if (unavailable.empty()) {
+            FLAlertLayer::create("Nothing to Clean Up",
+                "No sources have a confirmed Offline or Invalid health result. Run Refresh first to update health results.",
+                "OK")->show();
+            return;
+        }
+        createQuickPopup(
+            "Remove Unavailable Indexes",
+            fmt::format("Remove {} source(s) marked Offline or Invalid? Partial and unchecked sources will be kept. This cannot be undone except by re-adding the URLs or restoring a backup.", unavailable.size()),
+            "Cancel", "Remove",
+            [unavailable](FLAlertLayer*, bool confirmed) {
+                if (!confirmed) return;
+                auto activeURL = selected >= 0 && selected < static_cast<int>(sources.size())
+                    ? sources[selected].apiURL : std::string{};
+                sources.erase(std::remove_if(sources.begin(), sources.end(),
+                    [&](IndexSource const& source) {
+                        bool remove = std::find(unavailable.begin(), unavailable.end(), source.apiURL) != unavailable.end();
+                        if (remove) healthReports.erase(source.apiURL);
+                        return remove;
+                    }), sources.end());
+                if (sources.empty()) {
+                    sources.push_back({"Geode Official", "https://api.geode-sdk.org", true, -1});
+                }
+                auto active = std::find_if(sources.begin(), sources.end(),
+                    [&](IndexSource const& source) { return source.apiURL == activeURL; });
+                selected = active == sources.end() ? 0
+                    : static_cast<int>(std::distance(sources.begin(), active));
+                save();
+                FLAlertLayer::create("Cleanup Complete",
+                    fmt::format("Removed {} unavailable source(s). Your active source was preserved when possible.", unavailable.size()),
+                    "OK")->show();
+            }
+        );
+    }
+
+    class IndexToolsPopup : public Popup {
+        bool init() {
+            if (!Popup::init(360.f, 230.f)) return false;
+            setTitle("Index Tools");
+            size_t online = 0, partial = 0, offline = 0, invalid = 0, unchecked = 0;
+            for (auto const& source : sources) {
+                auto report = healthReports.find(source.apiURL);
+                if (report == healthReports.end()) ++unchecked;
+                else if (report->second.state == "Online") ++online;
+                else if (report->second.state == "Partial") ++partial;
+                else if (report->second.state == "Offline") ++offline;
+                else if (report->second.state == "Invalid") ++invalid;
+                else ++unchecked;
+            }
+            auto summary = CCLabelBMFont::create(
+                fmt::format("{} sources | {} online | {} partial\n{} offline | {} invalid | {} unchecked",
+                    sources.size(), online, partial, offline, invalid, unchecked).c_str(),
+                "bigFont.fnt");
+            summary->setAlignment(kCCTextAlignmentCenter);
+            summary->setScale(.38f);
+            summary->setPosition({180.f, 184.f});
+            summary->setID("emi-tools-health-summary");
+            m_mainLayer->addChild(summary);
+
+            auto addButton = [&](char const* label, float y, std::function<void()> callback) {
+                auto item = CCMenuItemExt::createSpriteExtra(
+                    ButtonSprite::create(label, "goldFont.fnt", "GJ_button_01.png", .55f),
+                    [callback = std::move(callback)](auto) { callback(); });
+                auto menu = CCMenu::create();
+                menu->setPosition({180.f, y});
+                menu->addChild(item);
+                m_mainLayer->addChild(menu);
+            };
+            addButton("Copy Diagnostics", 143.f, [] { copyDiagnosticsReport(); });
+            addButton("Remove Unavailable", 103.f, [] { removeUnavailableSources(); });
+            addButton("Add Example Index", 63.f, [] {
+                addPreset("EMI Example Index", "https://emi-index.0ccularpixel.workers.dev");
+            });
+            addButton("Refresh Health", 23.f, [] {
+                FLAlertLayer::create("Refresh Health",
+                    "Close this panel and press the manager's Refresh button to re-check every source.",
+                    "OK")->show();
+            });
+            return true;
+        }
+    public:
+        static IndexToolsPopup* create() {
+            auto ret = new IndexToolsPopup();
+            if (ret && ret->init()) {
+                ret->autorelease();
+                return ret;
+            }
+            delete ret;
+            return nullptr;
+        }
+    };
+
     class IndexInfoPopup : public Popup {
         bool init() {
             if (!Popup::init(360.f, 280.f)) return false;
@@ -1299,6 +1437,9 @@ namespace emi {
             if (auto infoMenu = m_mainLayer->getChildByID("emi-index-info-menu")) {
                 m_mainLayer->removeChild(infoMenu, true);
             }
+            if (auto toolsMenu = m_mainLayer->getChildByID("emi-index-tools-menu")) {
+                m_mainLayer->removeChild(toolsMenu, true);
+            }
             if (auto bulkMenu = m_mainLayer->getChildByID("emi-index-bulk-menu")) {
                 m_mainLayer->removeChild(bulkMenu, true);
             }
@@ -1399,6 +1540,19 @@ namespace emi {
                 info->m_scaleMultiplier = 1.25f;
                 infoMenu->addChild(info);
                 m_mainLayer->addChild(infoMenu);
+
+                auto toolsMenu = CCMenu::create();
+                toolsMenu->setID("emi-index-tools-menu");
+                toolsMenu->setPosition({76.f, 12.f});
+                auto toolsItem = CCMenuItemExt::createSpriteExtra(
+                    ButtonSprite::create("Tools", "goldFont.fnt", "GJ_button_01.png", .48f),
+                    [](auto) {
+                        auto popup = IndexToolsPopup::create();
+                        if (popup) popup->show();
+                    });
+                toolsItem->setID("emi-index-tools");
+                toolsMenu->addChild(toolsItem);
+                m_mainLayer->addChild(toolsMenu);
             }
         }
 
