@@ -480,8 +480,13 @@ namespace emi {
                 if (static_cast<int>(i) == selected) label->setColor({160, 220, 255});
                 row->addChild(label);
 
+                auto pinIcon = CCSprite::createWithSpriteFrameName("geode.loader/pin.png");
+                if (pinIcon) {
+                    pinIcon->setColor(sources[i].pinned ? ccYELLOW : ccWHITE);
+                    pinIcon->setOpacity(sources[i].pinned ? 255 : 175);
+                }
                 auto pin = CCMenuItemExt::createSpriteExtra(
-                    CCSprite::createWithSpriteFrameName(sources[i].pinned ? "GJ_pinBtn_on_001.png" : "GJ_pinBtn_001.png"),
+                    pinIcon,
                     [this, i](auto) {
                         sources[i].pinned = !sources[i].pinned;
                         save();
@@ -491,8 +496,10 @@ namespace emi {
                 pin->setPosition({250.f, 13.f});
                 row->addChild(pin);
 
+                auto upIcon = CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
+                if (upIcon) upIcon->setRotation(-90.f);
                 auto up = CCMenuItemExt::createSpriteExtra(
-                    CCSprite::createWithSpriteFrameName("GJ_arrow_up_001.png"),
+                    upIcon,
                     [this, i](auto) {
                         if (i == 0) return;
                         std::swap(sources[i], sources[i - 1]);
@@ -505,8 +512,10 @@ namespace emi {
                 up->setPosition({280.f, 13.f});
                 row->addChild(up);
 
+                auto downIcon = CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
+                if (downIcon) downIcon->setRotation(90.f);
                 auto down = CCMenuItemExt::createSpriteExtra(
-                    CCSprite::createWithSpriteFrameName("GJ_arrow_down_001.png"),
+                    downIcon,
                     [this, i](auto) {
                         if (i + 1 >= sources.size()) return;
                         std::swap(sources[i], sources[i + 1]);
