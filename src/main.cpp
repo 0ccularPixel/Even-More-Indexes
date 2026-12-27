@@ -678,7 +678,7 @@ namespace emi {
             statusInner->setPosition({160.f, 13.f});
             row->addChild(statusInner);
 
-            auto statusURL = sources[i].apiURL + "/v1/mods?limit=1";
+            auto statusURL = sources[i].apiURL + "/v1/mods?limit=1&emi-internal-check=1";
             Ref<CCLabelBMFont> statusLabelRef = statusLabel;
             Ref<CCDrawNode> statusInnerRef = statusInner;
             async::spawn(
@@ -1330,6 +1330,9 @@ $on_mod(Loaded) {
     web::WebRequestInterceptEvent().listen(
         [](std::string_view, web::WebRequest& req) {
             std::string url = req.getUrl().data();
+            if (url.find("emi-internal-check=1") != std::string::npos) {
+                return ListenerResult::Propagate;
+            }
             if (url.size() >= 11 && url.compare(url.size() - 11, 11, "/favicon.ico") == 0) {
                 return ListenerResult::Propagate;
             }
