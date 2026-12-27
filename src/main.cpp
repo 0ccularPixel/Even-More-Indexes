@@ -458,6 +458,7 @@ namespace emi {
 
             for (size_t i = 0; i < sources.size(); ++i) {
                 auto row = CCNode::create();
+                row->setAnchorPoint({0.f, 0.f});
                 row->setContentSize({320.f, 26.f});
 
                 // Keep labels on a plain node and interactive items in their own menu.
@@ -505,12 +506,19 @@ namespace emi {
                 pin->setPosition({250.f, 13.f});
                 controls->addChild(pin);
 
+                bool canMoveUp = i > 0;
                 auto upIcon = CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
-                if (upIcon) upIcon->setRotation(-90.f);
+                if (upIcon) {
+                    upIcon->setRotation(-90.f);
+                    if (!canMoveUp) {
+                        upIcon->setColor({105, 105, 105});
+                        upIcon->setOpacity(90);
+                    }
+                }
                 auto up = CCMenuItemExt::createSpriteExtra(
                     upIcon,
                     [this, i](auto) {
-                        if (i == 0) return;
+                        if (i == 0 || i >= sources.size()) return;
                         std::swap(sources[i], sources[i - 1]);
                         if (selected == static_cast<int>(i)) --selected;
                         else if (selected == static_cast<int>(i - 1)) ++selected;
@@ -518,15 +526,23 @@ namespace emi {
                         refresh();
                     });
                 up->setScale(.4f);
+                up->setEnabled(canMoveUp);
                 up->setPosition({280.f, 13.f});
                 controls->addChild(up);
 
+                bool canMoveDown = i + 1 < sources.size();
                 auto downIcon = CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
-                if (downIcon) downIcon->setRotation(90.f);
+                if (downIcon) {
+                    downIcon->setRotation(90.f);
+                    if (!canMoveDown) {
+                        downIcon->setColor({105, 105, 105});
+                        downIcon->setOpacity(90);
+                    }
+                }
                 auto down = CCMenuItemExt::createSpriteExtra(
                     downIcon,
                     [this, i](auto) {
-                        if (i + 1 >= sources.size()) return;
+                        if (i + 1 >= sources.size() || i >= sources.size()) return;
                         std::swap(sources[i], sources[i + 1]);
                         if (selected == static_cast<int>(i)) ++selected;
                         else if (selected == static_cast<int>(i + 1)) --selected;
@@ -534,6 +550,7 @@ namespace emi {
                         refresh();
                     });
                 down->setScale(.4f);
+                down->setEnabled(canMoveDown);
                 down->setPosition({305.f, 13.f});
                 controls->addChild(down);
                 list->m_contentLayer->addChild(row);
