@@ -1,0 +1,418 @@
+#include <Geode/Geode.hpp>
+#include <Geode/ui/GeodeUI.hpp>
+#include <Geode/ui/Popup.hpp>
+#include <Geode/ui/TextInput.hpp>
+#include <Geode/utils/web.hpp>
+#include <Geode/modify/FLAlertLayer.hpp>
+
+#include <algorithm>
+#include <sstream>
+
+using namespace geode::prelude;
+
+namespace emi {
+    struct IndexSource {
+        std::string name;
+        std::string repo;
+        bool pinned = false;
+    };
+
+    static std::vector<IndexSource> sources;
+    static int selected = 0;
+    static bool enabled = false;
+    static bool unverified = false;
+    static std::string latestVersion = "xd";
+
+    static std::string trim(std::string value) {
+        auto first = value.find_first_not_of(" \t\r\n");
+        if (first == std::string::npos) return {};
+        auto last = value.find_last_not_of(" \t\r\n");
+        return value.substr(first, last - first + 1);
+    }
+
+    static void save() {
+        std::ostringstream out;
+        for (auto const& source : sources) {
+            auto name = source.name;
+            auto repo = source.repo;
+            std::replace(name.begin(), name.end(), '\t', ' ');
+            std::replace(name.begin(), name.end(), '\n', ' ');
+            std::replace(repo.begin(), repo.end(), '\t', ' ');
+            std::replace(repo.begin(), repo.end(), '\n', ' ');
+            out << name << '\t' << repo << '\t' << (source.pinned ? "1" : "0") << '\n';
+        }
+        Mod::get()->setSavedValue("index-sources", out.str());
+        Mod::get()->setSavedValue("selected-source", selected);
+        Mod::get()->setSavedValue("even-more-enabled", enabled);
+        Mod::get()->setSavedValue("unverified-enabled", unverified);
+    }
+
+    static void load() {
+        std::istringstream in(Mod::get()->getSavedValue<std::string>("index-sources", ""));
+        std::string line;
+        while (std::getline(in, line)) {
+            std::istringstream row(line);
+            std::string name, repo, pin;
+            if (!std::getline(row, name, '\t') || !std::getline(row, repo, '\t')) continue;
+            std::getline(row, pin);
+            name = trim(name);
+            repo = trim(repo);
+            if (!name.empty() && !repo.empty()) sources.push_back({name, repo, pin == "1"});
+        }
+        if (sources.empty()) {
+            sources.push_back({
+                "Geode Mods not on Geode",
+                "https://github.com/AVtherix/Geode-Mods-Not-On-Geode",
+                true
+            });
+        }
+        selected = Mod::get()->getSavedValue<int>("selected-source", 0);
+        if (selected < 0 || selected >= static_cast<int>(sources.size())) selected = 0;
+        enabled = Mod::get()->getSavedValue<bool>("even-more-enabled", false);
+        unverified = Mod::get()->getSavedValue<bool>("unverified-enabled", false);
+    }
+
+    static bool isGitHubRepo(std::string const& url) {
+        constexpr std::string_view prefix = "https://github.com/";
+        if (url.rfind(prefix, 0) != 0) return false;
+        auto tail = url.substr(prefix.size());
+        auto slash = tail.find('/');
+        return slash != std::string::npos && slash > 0 &&
+            tail.find('/', slash + 1) == std::string::npos &&
+            tail.find_first_of("?# \t\r\n") == std::string::npos;
+    }
+
+    class SourceEditorPopup : public Popup {
+        TextInput* m_name = nullptr;
+        TextInput* m_repo = nullptr;
+        TextInput* m_priority = nullptr;
+        int m_editIndex = -1;
+        std::function<void()> m_onSaved;
+
+        bool init(int editIndex, std::function<void()> onSaved) {
+            if (!Popup::init(330.f, 250.f)) return false;
+            m_editIndex = editIndex;
+            m_onSaved = std::move(onSaved);
+            bool editing = editIndex >= 0 && editIndex < static_cast<int>(sources.size());
+            setTitle(editing ? "Edit Index" : "Add Index");
+            auto center = m_mainLayer->getContentWidth() / 2.f;
+
+            m_name = TextInput::create(270.f, "Display name");
+            m_name->setLabel("Name:");
+            m_name->setPosition({center, 174.f});
+            m_mainLayer->addChild(m_name);
+
+            m_repo = TextInput::create(270.f, "https://github.com/owner/repository");
+            m_repo->setLabel("Repo:");
+            m_repo->setCommonFilter(CommonFilter::Text);
+            m_repo->setPosition({center, 112.f});
+            m_mainLayer->addChild(m_repo);
+
+            m_priority = TextInput::create(90.f, "1");
+            m_priority->setLabel("Priority:");
+            m_priority->setCommonFilter(CommonFilter::Uint);
+            m_priority->setPosition({center - 90.f, 50.f});
+            m_mainLayer->addChild(m_priority);
+
+            if (editing) {
+                m_name->setString(sources[editIndex].name);
+                m_repo->setString(sources[editIndex].repo);
+                m_priority->setString(std::to_string(editIndex + 1));
+            } else {
+                m_priority->setString(std::to_string(sources.size() + 1));
+            }
+
+            auto menu = CCMenu::create();
+            menu->setPosition({center + 65.f, 50.f});
+            menu->setLayout(RowLayout::create()->setGap(8.f));
+
+            auto cancel = CCMenuItemExt::createSpriteExtra(
+                ButtonSprite::create("Cancel", "goldFont.fnt", "GJ_button_01.png", .55f),
+                [this](auto) { onClose(nullptr); }
+            );
+            auto saveBtn = CCMenuItemExt::createSpriteExtra(
+                ButtonSprite::create("Save", "goldFont.fnt", "GJ_button_01.png", .55f),
+                [this](auto) { this->saveSource(); }
+            );
+            menu->addChild(cancel);
+            menu->addChild(saveBtn);
+            menu->updateLayout();
+            m_mainLayer->addChild(menu);
+            return true;
+        }
+
+        void saveSource() {
+            auto name = trim(m_name->getString());
+            auto repo = trim(m_repo->getString());
+            auto priorityText = trim(m_priority->getString());
+            if (name.empty() || !isGitHubRepo(repo)) {
+                FLAlertLayer::create("Invalid Index", "Enter a display name and a valid GitHub repository URL (https://github.com/owner/repo).", "OK")->show();
+                return;
+            }
+            int priority = static_cast<int>(sources.size()) + 1;
+            if (!priorityText.empty()) {
+                try { priority = std::stoi(priorityText); }
+                catch (...) {
+                    FLAlertLayer::create("Invalid Priority", "Priority must be a whole number.", "OK")->show();
+                    return;
+                }
+            }
+            priority = std::clamp(priority, 1, static_cast<int>(sources.size()) + (m_editIndex < 0 ? 1 : 0));
+
+            if (m_editIndex >= 0 && m_editIndex < static_cast<int>(sources.size())) {
+                sources[m_editIndex].name = name;
+                sources[m_editIndex].repo = repo;
+                auto source = sources[m_editIndex];
+                sources.erase(sources.begin() + m_editIndex);
+                sources.insert(sources.begin() + (priority - 1), source);
+                if (selected == m_editIndex) selected = priority - 1;
+                else if (selected > m_editIndex && selected < priority) --selected;
+                else if (selected < m_editIndex && selected >= priority - 1) ++selected;
+            } else {
+                sources.insert(sources.begin() + (priority - 1), {name, repo, false});
+                if (sources.size() == 1) selected = 0;
+                else if (selected >= priority - 1) ++selected;
+            }
+            save();
+            onClose(nullptr);
+            if (m_onSaved) m_onSaved();
+        }
+
+    public:
+        static SourceEditorPopup* create(int editIndex, std::function<void()> onSaved) {
+            auto ret = new SourceEditorPopup();
+            if (ret && ret->init(editIndex, std::move(onSaved))) {
+                ret->autorelease();
+                return ret;
+            }
+            delete ret;
+            return nullptr;
+        }
+    };
+
+    class IndexManagerPopup : public Popup {
+        bool m_editing = false;
+        bool init() {
+            if (!Popup::init(360.f, 280.f)) return false;
+            setTitle("Even More Indexes");
+            if (auto close = createGeodeCloseButton()) setCloseButtonSpr(close, .8f);
+
+            auto center = m_mainLayer->getContentWidth() / 2.f;
+            auto list = CCMenu::create();
+            list->setPosition({center, 148.f});
+            list->setLayout(ColumnLayout::create()->setGap(7.f)->setAxisReverse(true));
+
+            for (size_t i = 0; i < sources.size(); ++i) {
+                auto row = CCMenu::create();
+                row->setContentSize({320.f, 26.f});
+
+                auto check = CCMenuItemExt::createTogglerWithStandardSprites(.55f,
+                    [i](CCMenuItemToggler*) {
+                        selected = static_cast<int>(i);
+                        save();
+                        IndexManagerPopup::create()->show();
+                    });
+                check->toggle(static_cast<int>(i) == selected);
+                check->setPosition({12.f, 13.f});
+                row->addChild(check);
+
+                auto label = CCLabelBMFont::create(sources[i].name.c_str(), "bigFont.fnt");
+                label->setScale(.38f);
+                label->setAnchorPoint({0.f, .5f});
+                label->setPosition({29.f, 13.f});
+                row->addChild(label);
+
+                auto pin = CCMenuItemExt::createSpriteExtra(
+                    CCSprite::createWithSpriteFrameName(sources[i].pinned ? "GJ_pinBtn_on_001.png" : "GJ_pinBtn_001.png"),
+                    [i](auto) {
+                        sources[i].pinned = !sources[i].pinned;
+                        save();
+                        IndexManagerPopup::create()->show();
+                    });
+                pin->setScale(.5f);
+                pin->setPosition({250.f, 13.f});
+                row->addChild(pin);
+
+                auto up = CCMenuItemExt::createSpriteExtra(
+                    CCSprite::createWithSpriteFrameName("GJ_arrow_up_001.png"),
+                    [i](auto) {
+                        if (i == 0) return;
+                        std::swap(sources[i], sources[i - 1]);
+                        if (selected == static_cast<int>(i)) --selected;
+                        else if (selected == static_cast<int>(i - 1)) ++selected;
+                        save();
+                        IndexManagerPopup::create()->show();
+                    });
+                up->setScale(.4f);
+                up->setPosition({280.f, 13.f});
+                row->addChild(up);
+
+                auto down = CCMenuItemExt::createSpriteExtra(
+                    CCSprite::createWithSpriteFrameName("GJ_arrow_down_001.png"),
+                    [i](auto) {
+                        if (i + 1 >= sources.size()) return;
+                        std::swap(sources[i], sources[i + 1]);
+                        if (selected == static_cast<int>(i)) ++selected;
+                        else if (selected == static_cast<int>(i + 1)) --selected;
+                        save();
+                        IndexManagerPopup::create()->show();
+                    });
+                down->setScale(.4f);
+                down->setPosition({305.f, 13.f});
+                row->addChild(down);
+                list->addChild(row);
+            }
+            list->updateLayout();
+            m_mainLayer->addChild(list);
+
+            auto footer = CCMenu::create();
+            footer->setPosition({center, 22.f});
+            footer->setLayout(RowLayout::create()->setGap(12.f));
+            footer->addChild(CCMenuItemExt::createSpriteExtra(
+                ButtonSprite::create("Close", "goldFont.fnt", "GJ_button_01.png", .6f),
+                [this](auto) { onClose(nullptr); }));
+            footer->addChild(CCMenuItemExt::createSpriteExtra(
+                ButtonSprite::create("Edit", "goldFont.fnt", "GJ_button_01.png", .6f),
+                [this](auto) {
+                    if (sources.empty()) return;
+                    SourceEditorPopup::create(selected, [] { IndexManagerPopup::create()->show(); })->show();
+                    onClose(nullptr);
+                }));
+            footer->addChild(CCMenuItemExt::createSpriteExtra(
+                ButtonSprite::create("Add", "goldFont.fnt", "GJ_button_01.png", .6f),
+                [this](auto) {
+                    SourceEditorPopup::create(-1, [] { IndexManagerPopup::create()->show(); })->show();
+                    onClose(nullptr);
+                }));
+            footer->updateLayout();
+            m_mainLayer->addChild(footer);
+            return true;
+        }
+
+    public:
+        static IndexManagerPopup* create() {
+            auto ret = new IndexManagerPopup();
+            if (ret && ret->init()) {
+                ret->autorelease();
+                return ret;
+            }
+            delete ret;
+            return nullptr;
+        }
+    };
+
+    static void openManager() {
+        IndexManagerPopup::create()->show();
+    }
+
+    static void applyUnverified(web::WebRequest& req, std::string& url) {
+        constexpr auto altHost = "open-geode.ir";
+        if (unverified && string::contains(url, "api.geode-sdk.org/v1/mods")) {
+            if (url == "https://api.geode-sdk.org/v1/mods") req.param("status", "pending");
+            url = string::replace(url, "latest", string::replace(latestVersion, "v", ""));
+            if (string::contains(url, "/logo")) {
+                auto parts = string::split(url, "/");
+                if (parts.size() >= 2) url = fmt::format("https://{}/mod.logo.php?id={}", altHost, parts[parts.size() - 2]);
+            }
+        }
+        if (string::contains(url, "/mods/updates")) {
+            url = string::replace(url, "api.geode-sdk.org/v1/mods/updates",
+                std::string(altHost) + "/mod.updates.php");
+        }
+    }
+}
+
+class ModPopup : public FLAlertLayer {};
+class FiltersPopup : public FLAlertLayer {};
+
+class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
+    void setupForModPopup() {
+        if (Ref ver = typeinfo_cast<CCLabelBMFont*>(
+            this->querySelector("mod-stats-container > version > value-label")
+        )) emi::latestVersion = ver->getString();
+    }
+
+    void setupForFiltersPopup() {
+        addCleanupCallback([] {
+            if (auto scene = CCScene::get()) {
+                if (auto reload = typeinfo_cast<CCMenuItem*>(scene->querySelector(
+                    "right-actions-menu > reload-button"
+                ))) reload->activate();
+            }
+        });
+
+        auto toggle = CCMenuItemExt::createTogglerWithStandardSprites(.6f,
+            [](CCMenuItemToggler* item) {
+                emi::enabled = !item->isOn();
+                if (emi::enabled) Mod::get()->setSavedValue("alt-index-enabled", false);
+                emi::save();
+            });
+        toggle->toggle(emi::enabled);
+        toggle->setPosition({20.f, 70.f});
+        m_buttonMenu->addChild(toggle);
+
+        auto manager = CCMenuItemExt::createSpriteExtra(
+            ButtonSprite::create("Even More Indexes", "bigFont.fnt", "GJ_button_01.png", .45f),
+            [](auto) { emi::openManager(); });
+        manager->setScale(.75f);
+        manager->setPosition({105.f, 70.f});
+        m_buttonMenu->addChild(manager);
+
+        auto alt = CCMenuItemExt::createTogglerWithStandardSprites(.6f,
+            [](CCMenuItemToggler* item) {
+                bool state = !item->isOn();
+                Mod::get()->setSavedValue("alt-index-enabled", state);
+                if (state) {
+                    emi::enabled = false;
+                    emi::save();
+                }
+            });
+        alt->toggle(Mod::get()->getSavedValue<bool>("alt-index-enabled", false));
+        alt->setPosition({20.f, 45.f});
+        m_buttonMenu->addChild(alt);
+
+        auto altLabel = CCLabelBMFont::create("Alt. Index", "bigFont.fnt");
+        altLabel->setScale(.325f);
+        altLabel->setAnchorPoint({0.f, .5f});
+        altLabel->setPosition({32.f, 45.f});
+        m_buttonMenu->addChild(altLabel);
+
+        auto unv = CCMenuItemExt::createTogglerWithStandardSprites(.6f,
+            [](CCMenuItemToggler* item) {
+                emi::unverified = !item->isOn();
+                emi::save();
+            });
+        unv->toggle(emi::unverified);
+        unv->setPosition({20.f, 20.f});
+        m_buttonMenu->addChild(unv);
+
+        auto unvLabel = CCLabelBMFont::create("Unverified", "bigFont.fnt");
+        unvLabel->setScale(.4f);
+        unvLabel->setAnchorPoint({0.f, .5f});
+        unvLabel->setPosition({32.f, 20.f});
+        m_buttonMenu->addChild(unvLabel);
+    }
+
+    void show() {
+        FLAlertLayer::show();
+        if (!CCScene::get()->querySelector("ModsLayer")) return;
+        if (typeinfo_cast<FiltersPopup*>(this)) setupForFiltersPopup();
+        if (typeinfo_cast<ModPopup*>(this)) setupForModPopup();
+    }
+};
+
+$on_mod(Loaded) {
+    emi::load();
+    web::WebRequestInterceptEvent().listen(
+        [](std::string_view, web::WebRequest& req) {
+            std::string url = req.getUrl().data();
+            req.header("X-Upstream-Url", url);
+            emi::applyUnverified(req, url);
+            // Custom GitHub catalog adaptation is implemented separately; do not
+            // rewrite API requests to arbitrary GitHub repository URLs.
+            req.url(url);
+            return ListenerResult::Propagate;
+        },
+        Priority::Stub
+    ).leak();
+}
