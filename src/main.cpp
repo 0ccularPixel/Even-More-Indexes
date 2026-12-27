@@ -484,6 +484,7 @@ namespace emi {
         std::vector<TextInput*> m_editNames;
         std::vector<TextInput*> m_editURLs;
         std::vector<IndexSource> m_editOriginal;
+        int m_editOriginalSelected = 0;
 
         void refresh() {
             save();
@@ -688,7 +689,7 @@ namespace emi {
             m_footer = footer;
         }
 
-        void beginEdit() {
+        void beginEdit(bool takeSnapshot = true) {
             m_editMode = true;
             setTitle("Edit Indexes");
             m_editNames.clear();
@@ -704,7 +705,10 @@ namespace emi {
             scroll->m_contentLayer->setID("emi-index-scroll-content");
             scroll->m_contentLayer->setLayout(ColumnLayout::create()->setGap(8.f)->setAxisReverse(true));
 
-            m_editOriginal = sources;
+            if (takeSnapshot) {
+                m_editOriginal = sources;
+                m_editOriginalSelected = selected;
+            }
             for (size_t i = 0; i < sources.size(); ++i) {
                 auto row = CCNode::create();
                 row->setAnchorPoint({0.f, 0.f});
@@ -738,6 +742,7 @@ namespace emi {
 
                 auto deleteIcon = CCSprite::createWithSpriteFrameName("delete-button.png");
                 if (!deleteIcon) deleteIcon = CCSprite::createWithSpriteFrameName("delete-button");
+                if (!deleteIcon) deleteIcon = CCLabelBMFont::create("X", "bigFont.fnt");
                 auto deleteButton = CCMenuItemExt::createSpriteExtra(deleteIcon, [this, i](auto) {
                     if (i >= sources.size()) return;
                     createQuickPopup(
@@ -770,7 +775,7 @@ namespace emi {
                                 m_mainLayer->removeChild(m_list, true);
                                 m_list = nullptr;
                             }
-                            beginEdit();
+                            beginEdit(false);
                         }
                     );
                 });
@@ -793,6 +798,8 @@ namespace emi {
 
         void cancelEdit() {
             sources = m_editOriginal;
+            selected = m_editOriginalSelected;
+            m_editOriginal.clear();
             m_editMode = false;
             setTitle("Even More Indexes");
             m_editNames.clear();
@@ -903,9 +910,13 @@ namespace emi {
 
     static void applyUnverified(web::WebRequest& req, std::string& url) {
         constexpr std::string_view officialAPI = "https://api.geode-sdk.org";
-        if (!unverified || url.rfind(officialAPI, 0) != 0) return;
+        std::string activeAPI = std::string(officialAPI);
+        if (enabled && selected >= 0 && selected < static_cast<int>(sources.size())) {
+            activeAPI = sources[selected].apiURL;
+        }
+        if (!unverified || url.rfind(activeAPI, 0) != 0) return;
 
-        if (url == "https://api.geode-sdk.org/v1/mods") {
+        if (url == activeAPI + "/v1/mods") {
             req.param("status", "pending");
         }
 
@@ -1028,8 +1039,8 @@ $on_mod(Loaded) {
         [](std::string_view, web::WebRequest& req) {
             std::string url = req.getUrl().data();
             req.header("X-Upstream-Url", url);
-            emi::applyUnverified(req, url);
             emi::applySelectedIndex(url);
+            emi::applyUnverified(req, url);
             req.url(url);
             return ListenerResult::Propagate;
         },
