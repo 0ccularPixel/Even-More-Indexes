@@ -10,6 +10,8 @@
 #include <algorithm>
 #include <cctype>
 #include <functional>
+#include <cstdint>
+#include <iterator>
 #include <sstream>
 #include <string>
 #include <string_view>
