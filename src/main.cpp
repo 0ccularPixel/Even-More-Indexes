@@ -104,10 +104,6 @@ namespace emi {
         return std::string(prefix) + tail;
     }
 
-    static bool isAPIBaseURL(std::string const& url) {
-        return !normalizeAPIBaseURL(url).empty();
-    }
-
     static bool sourceAlreadyExists(std::string const& apiURL, int except = -1) {
         auto lower = [](std::string value) {
             std::transform(value.begin(), value.end(), value.begin(),
@@ -311,7 +307,7 @@ namespace emi {
                 row->addChild(name);
 
                 auto apiURL = TextInput::create(365.f, "https://index.example.com");
-                apiURL->setLabel("Repo:");
+                apiURL->setLabel("API URL:");
                 apiURL->setMaxCharCount(256);
                 apiURL->setCommonFilter(CommonFilter::Text);
                 apiURL->setString(sources[i].apiURL);
