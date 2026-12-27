@@ -595,7 +595,6 @@ namespace emi {
                 });
             up->setID(fmt::format("emi-index-up-{}", i));
             up->setScale(.4f);
-            up->setScaleMult(.82f);
             up->setEnabled(canMoveUp);
             up->setPosition({280.f, 13.f});
             controls->addChild(up);
@@ -621,7 +620,6 @@ namespace emi {
                 });
             down->setID(fmt::format("emi-index-down-{}", i));
             down->setScale(.4f);
-            down->setScaleMult(.82f);
             down->setEnabled(canMoveDown);
             down->setPosition({305.f, 13.f});
             controls->addChild(down);
@@ -902,9 +900,7 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
                 if (!menu) return;
                 std::vector<CCNode*> remove;
                 auto children = menu->getChildren();
-                CCObject* object = nullptr;
-                CCARRAY_FOREACH(children, object) {
-                    auto node = typeinfo_cast<CCNode*>(object);
+                for (auto node : CCArrayExt<CCNode*>(children)) {
                     if (!node) continue;
                     auto pos = node->getPosition();
                     bool legacyToggle = typeinfo_cast<CCMenuItemToggler*>(node) &&
