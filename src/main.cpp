@@ -115,6 +115,10 @@ namespace emi {
     static void ensureOpenGeodeIndexSource() {
         auto selectedURL = selected >= 0 && selected < static_cast<int>(sources.size())
             ? sources[selected].apiURL : std::string{};
+        auto official = std::find_if(sources.begin(), sources.end(), [](IndexSource const& source) {
+            return source.apiURL == "https://api.geode-sdk.org";
+        });
+        if (official == sources.end()) sources.insert(sources.begin(), {"Geode Official", "https://api.geode-sdk.org", true, -1});
         auto exists = std::find_if(sources.begin(), sources.end(), [](IndexSource const& source) {
             return source.apiURL == "https://open-geode.ir";
         });
@@ -265,12 +269,9 @@ namespace emi {
             return;
         }
         auto const& health = report->second;
-        auto detail = health.detail.empty() ? "No additional transport error was reported." : health.detail;
-        FLAlertLayer::create("Health Details",
-            fmt::format("{}\n{}\nStatus: {}\nHTTP response: {}\nResponse time: {} ms\n\n{}",
-                source.name, source.apiURL, health.state,
-                health.httpCode == 0 ? "No response" : std::to_string(health.httpCode),
-                health.durationMs, detail),
+        FLAlertLayer::create("Health",
+            fmt::format("{}: {}  |  HTTP {}  |  {} ms", source.name, health.state,
+                health.httpCode == 0 ? "—" : std::to_string(health.httpCode), health.durationMs),
             "OK")->show();
     }
 
