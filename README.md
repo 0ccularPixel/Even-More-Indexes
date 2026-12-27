@@ -79,5 +79,4 @@ The workflow is in `.github/workflows/build.yml`. To build manually on GitHub, o
 
 - [Source code](https://github.com/0ccularPixel/Even-More-Indexes)
 - [Issues](https://github.com/0ccularPixel/Even-More-Indexes/issues)
-- [Example Index](https://github.com/0ccularPixel/EMI-Example-Index)
 - [Build workflow](https://github.com/0ccularPixel/Even-More-Indexes/actions/workflows/build.yml)
