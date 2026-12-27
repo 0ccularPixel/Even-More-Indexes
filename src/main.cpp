@@ -974,6 +974,11 @@ $on_mod(Loaded) {
     web::WebRequestInterceptEvent().listen(
         [](std::string_view, web::WebRequest& req) {
             std::string url = req.getUrl().data();
+            // Catalogue logos are external image assets, not Geode API calls.
+            // Do not route the Open Geode favicon through the selected index.
+            if (url == "https://open-geode.ir/favicon.ico") {
+                return ListenerResult::Propagate;
+            }
             if (url.rfind("https://api.geode-sdk.org", 0) == 0) {
                 req.header("X-Upstream-Url", url);
             }
