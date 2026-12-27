@@ -5,6 +5,7 @@
 #include <Geode/ui/ScrollLayer.hpp>
 #include <Geode/utils/web.hpp>
 #include <Geode/utils/async.hpp>
+#include <Geode/utils/general.hpp>
 #include <Geode/modify/FLAlertLayer.hpp>
 
 #include <algorithm>
@@ -182,6 +183,146 @@ namespace emi {
             if (static_cast<int>(i) != except && lower(sources[i].apiURL) == needle) return true;
         }
         return false;
+    }
+
+
+    static std::string createBackup() {
+        std::ostringstream out;
+        out << "#EMI_BACKUP_V1\n";
+        out << (selected >= 0 && selected < static_cast<int>(sources.size())
+            ? sources[selected].apiURL : std::string{}) << '\n';
+        out << "enabled=" << (enabled ? "1" : "0") << '\n';
+        out << "unverified=" << (unverified ? "1" : "0") << '\n';
+        for (auto const& source : sources) {
+            auto name = source.name;
+            auto url = source.apiURL;
+            std::replace(name.begin(), name.end(), '\t', ' ');
+            std::replace(name.begin(), name.end(), '\n', ' ');
+            std::replace(url.begin(), url.end(), '\t', ' ');
+            std::replace(url.begin(), url.end(), '\n', ' ');
+            out << name << '\t' << url << '\t' << (source.pinned ? "1" : "0")
+                << '\t' << source.unpinnedPosition << '\n';
+        }
+        return out.str();
+    }
+
+    static bool parseBackup(std::string const& data, std::vector<IndexSource>& parsed,
+        std::string& activeURL, bool& backupEnabled, bool& backupUnverified) {
+        std::istringstream input(data);
+        std::string line;
+        if (!std::getline(input, line) || line != "#EMI_BACKUP_V1") return false;
+        if (!std::getline(input, activeURL)) return false;
+        if (!std::getline(input, line) || line.rfind("enabled=", 0) != 0) return false;
+        backupEnabled = line == "enabled=1";
+        if (!std::getline(input, line) || line.rfind("unverified=", 0) != 0) return false;
+        backupUnverified = line == "unverified=1";
+        std::unordered_set<std::string> seen;
+        while (std::getline(input, line)) {
+            if (line.empty()) continue;
+            if (parsed.size() >= MAX_SOURCES) return false;
+            std::istringstream row(line);
+            std::string name, url, pin, position;
+            if (!std::getline(row, name, '\t') || !std::getline(row, url, '\t')) return false;
+            std::getline(row, pin, '\t');
+            std::getline(row, position);
+            name = trim(name);
+            url = normalizeAPIBaseURL(url);
+            auto key = url;
+            std::transform(key.begin(), key.end(), key.begin(),
+                [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+            if (name.empty() || name.size() > 64 || url.empty() ||
+                !seen.insert(key).second || (pin != "0" && pin != "1")) return false;
+            int restorePosition = -1;
+            if (!position.empty()) {
+                try { restorePosition = std::stoi(position); }
+                catch (...) { return false; }
+            }
+            parsed.push_back({name, url, pin == "1", restorePosition});
+        }
+        return !parsed.empty();
+    }
+
+    static void copyActiveURL() {
+        if (selected < 0 || selected >= static_cast<int>(sources.size())) {
+            FLAlertLayer::create("No Active Index", "There is no selected index URL to copy.", "OK")->show();
+            return;
+        }
+        if (utils::clipboard::write(sources[selected].apiURL)) {
+            FLAlertLayer::create("Copied", "The selected index API URL was copied to your clipboard.", "OK")->show();
+        } else {
+            FLAlertLayer::create("Clipboard Error", "Geode could not write to the system clipboard.", "OK")->show();
+        }
+    }
+
+    static void exportBackup() {
+        if (utils::clipboard::write(createBackup())) {
+            FLAlertLayer::create("Backup Copied",
+                "Your index list, pin order, selected source, and EMI filter toggles were copied as a portable backup. Keep this text somewhere safe.",
+                "OK")->show();
+        } else {
+            FLAlertLayer::create("Clipboard Error", "Geode could not write the backup to the system clipboard.", "OK")->show();
+        }
+    }
+
+    static void restoreBackup() {
+        auto data = utils::clipboard::read();
+        std::vector<IndexSource> imported;
+        std::string importedActive;
+        bool importedEnabled = false;
+        bool importedUnverified = false;
+        if (!parseBackup(data, imported, importedActive, importedEnabled, importedUnverified)) {
+            FLAlertLayer::create("Invalid Backup",
+                "The clipboard does not contain a valid EMI backup (v1), or it contains duplicate/invalid sources. Copy a backup created by EMI and try again.",
+                "OK")->show();
+            return;
+        }
+        createQuickPopup(
+            "Restore Index Backup",
+            fmt::format("Found {} valid index source(s). Choose Merge to add missing sources while keeping your current list, or Replace to restore the backup exactly.", imported.size()),
+            "Merge", "Replace",
+            [imported = std::move(imported), importedActive, importedEnabled, importedUnverified]
+            (FLAlertLayer*, bool replace) mutable {
+                auto currentActive = selected >= 0 && selected < static_cast<int>(sources.size())
+                    ? sources[selected].apiURL : std::string{};
+                if (replace) {
+                    sources = std::move(imported);
+                    enabled = importedEnabled;
+                    unverified = importedUnverified;
+                    auto active = std::find_if(sources.begin(), sources.end(),
+                        [&](IndexSource const& item) { return item.apiURL == importedActive; });
+                    selected = active == sources.end() ? 0
+                        : static_cast<int>(std::distance(sources.begin(), active));
+                } else {
+                    size_t added = 0;
+                    for (auto const& item : imported) {
+                        if (sources.size() >= MAX_SOURCES) break;
+                        if (sourceAlreadyExists(item.apiURL)) continue;
+                        if (item.pinned) {
+                            auto firstUnpinned = std::find_if(sources.begin(), sources.end(),
+                                [](IndexSource const& source) { return !source.pinned; });
+                            sources.insert(firstUnpinned, item);
+                        } else {
+                            sources.push_back(item);
+                        }
+                        ++added;
+                    }
+                    auto active = std::find_if(sources.begin(), sources.end(),
+                        [&](IndexSource const& item) { return item.apiURL == currentActive; });
+                    selected = active == sources.end() ? 0
+                        : static_cast<int>(std::distance(sources.begin(), active));
+                    if (added == 0) {
+                        FLAlertLayer::create("Nothing Imported",
+                            "Every source in this backup is already present, or the 32-source limit has been reached.",
+                            "OK")->show();
+                        return;
+                    }
+                }
+                save();
+                FLAlertLayer::create("Backup Restored",
+                    "The backup has been applied. Press Refresh in the index manager to update the list.",
+                    "OK")->show();
+            }
+        );
     }
 
     class SourceEditorPopup : public Popup {
@@ -602,7 +743,7 @@ namespace emi {
 
     class IndexInfoPopup : public Popup {
         bool init() {
-            if (!Popup::init(340.f, 235.f)) return false;
+            if (!Popup::init(360.f, 250.f)) return false;
             setTitle("Index Information");
             auto center = m_mainLayer->getContentWidth() / 2.f;
             auto addOption = [&](char const* label, float y, char const* title, char const* body) {
@@ -634,6 +775,21 @@ namespace emi {
             addOption("Compatibility", 46.f, "Index Compatibility",
                 "Indexes must expose a Geode-compatible API at their HTTPS origin. Enter the API base URL only, for example: https://index.example.com\n\n"
                 "A website URL, repository URL, or URL containing an API path is not a valid API base URL.");
+
+            auto actions = CCMenu::create();
+            actions->setPosition({center, 15.f});
+            actions->setLayout(RowLayout::create()->setGap(7.f));
+            actions->addChild(CCMenuItemExt::createSpriteExtra(
+                ButtonSprite::create("Copy URL", "goldFont.fnt", "GJ_button_01.png", .48f),
+                [](auto) { copyActiveURL(); }));
+            actions->addChild(CCMenuItemExt::createSpriteExtra(
+                ButtonSprite::create("Export", "goldFont.fnt", "GJ_button_01.png", .48f),
+                [](auto) { exportBackup(); }));
+            actions->addChild(CCMenuItemExt::createSpriteExtra(
+                ButtonSprite::create("Restore", "goldFont.fnt", "GJ_button_01.png", .48f),
+                [](auto) { restoreBackup(); }));
+            actions->updateLayout();
+            m_mainLayer->addChild(actions);
             return true;
         }
     public:
