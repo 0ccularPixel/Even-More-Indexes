@@ -452,14 +452,15 @@ namespace emi {
 
             auto center = m_mainLayer->getContentWidth() / 2.f;
             auto list = ScrollLayer::create(CCRect(20.f, 55.f, 320.f, 170.f), true, true);
-            list->m_contentLayer->setLayout(
-                ColumnLayout::create()->setGap(7.f)->setAxisReverse(true)
-            );
+            constexpr float rowHeight = 33.f;
+            auto contentHeight = std::max(170.f, static_cast<float>(sources.size()) * rowHeight);
+            list->m_contentLayer->setContentSize({320.f, contentHeight});
 
             for (size_t i = 0; i < sources.size(); ++i) {
                 auto row = CCNode::create();
                 row->setAnchorPoint({0.f, 0.f});
                 row->setContentSize({320.f, 26.f});
+                row->setPosition({0.f, contentHeight - (static_cast<float>(i) + 1.f) * rowHeight + 3.5f});
 
                 // Keep labels on a plain node and interactive items in their own menu.
                 // CCMenu recalculates its content bounds from menu items, which caused
@@ -555,7 +556,6 @@ namespace emi {
                 controls->addChild(down);
                 list->m_contentLayer->addChild(row);
             }
-            list->m_contentLayer->updateLayout();
             m_mainLayer->addChild(list);
 
             auto footer = CCMenu::create();
