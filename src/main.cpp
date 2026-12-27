@@ -333,7 +333,7 @@ namespace emi {
             setTitle("Edit Indexes");
             auto center = m_mainLayer->getContentWidth() / 2.f;
 
-            auto scroll = ScrollLayer::create(CCRect(15.f, 58.f, 410.f, 205.f), true, true);
+            auto scroll = ScrollLayer::create(CCSize{320.f, 170.f}, true, true);
             scroll->setPosition({180.f, 149.f});
             scroll->setID("emi-edit-scroll-frame");
             scroll->m_contentLayer->setPosition({0.f, 111.f});
@@ -591,6 +591,7 @@ namespace emi {
                 });
             up->setID(fmt::format("emi-index-up-{}", i));
             up->setScale(.4f);
+            up->setScaleMult(.82f);
             up->setEnabled(canMoveUp);
             up->setPosition({280.f, 13.f});
             controls->addChild(up);
@@ -616,6 +617,7 @@ namespace emi {
                 });
             down->setID(fmt::format("emi-index-down-{}", i));
             down->setScale(.4f);
+            down->setScaleMult(.82f);
             down->setEnabled(canMoveDown);
             down->setPosition({305.f, 13.f});
             controls->addChild(down);
