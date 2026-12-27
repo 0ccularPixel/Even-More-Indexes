@@ -14,7 +14,7 @@ Manage multiple Geode-compatible mod indexes from the native browser.
 - **Add** — add an API origin.
 - **Import / Export** — open a file picker to import or save a JSON backup of your indexes, selected source, pin order and supported settings.
 - **Refresh** — reload the browser and check source health.
-- **Settings** — configure health checks, status labels, official routing, optional quick access, index icons and deletion confirmations.
+- **Settings** — configure health checks, status labels, official routing, optional quick access, deletion confirmations.
 - **Info** — view the short health-colour legend and basic usage.
 - **Tools** — switch between Sharing, Order and Health tabs. JSON file actions are available in Sharing.
 - **Edit / Delete** — change or remove one source.
@@ -23,7 +23,6 @@ Enable **Mods Quick Access** in settings to add a separate EMI entry above Reloa
 
 Enable **Developer Mode** to reveal the Developer tools tab with connection diagnostics.
 
-Index website favicons are fetched as ICO files, converted to cached PNGs, and displayed beside their sources. Disable **Show Index Icons** to hide them.
 
 ## Connection indicators
 
