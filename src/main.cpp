@@ -338,9 +338,35 @@ namespace emi {
     };
 
 
-    class IndexManagerPopup;
+    static bool initFullscreenIndexLayer(CCLayer* layer, CCNode*& content, float designWidth, float designHeight, char const* title) {
+        if (!layer || !layer->CCLayer::init()) return false;
+        auto win = CCDirector::sharedDirector()->getWinSize();
+        auto dim = CCLayerColor::create(ccc4(5, 9, 14, 190), win.width, win.height);
+        layer->addChild(dim, -10);
+        auto scale = std::min((win.width - 36.f) / designWidth, (win.height - 36.f) / designHeight);
+        scale = std::max(.72f, scale);
+        auto root = CCNode::create();
+        root->setContentSize({designWidth, designHeight});
+        root->setPosition({win.width / 2.f, win.height / 2.f});
+        root->setScale(scale);
+        layer->addChild(root);
+        auto panel = CCLayerColor::create(ccc4(22, 29, 38, 255), designWidth, designHeight);
+        root->addChild(panel, -1);
+        auto topRule = CCLayerColor::create(ccc4(61, 91, 105, 255), designWidth, 2.f);
+        topRule->setPosition({0.f, designHeight - 2.f});
+        root->addChild(topRule, 1);
+        auto heading = CCLabelBMFont::create(title, "bigFont.fnt");
+        heading->setScale(.62f);
+        heading->setAnchorPoint({0.f, .5f});
+        heading->setPosition({20.f, designHeight - 25.f});
+        root->addChild(heading, 2);
+        content = root;
+        return true;
+    }
 
-    class BrowseIndexesPopup : public GeodePopup {
+    class IndexManagerLayer;
+
+    class BrowseIndexesLayer : public CCLayer {\n        CCNode* m_mainLayer = nullptr;
         std::function<void()> m_onReturn;
 
         struct FeaturedIndex {
@@ -531,7 +557,7 @@ namespace emi {
         }
 
     public:
-        static BrowseIndexesPopup* create(std::function<void()> onReturn) {
+        static BrowseIndexesLayer* create(std::function<void()> onReturn) {
             auto ret = new BrowseIndexesPopup();
             if (ret && ret->init(std::move(onReturn))) { ret->autorelease(); return ret; }
             delete ret;
@@ -539,7 +565,7 @@ namespace emi {
         }
     };
 
-    class IndexManagerPopup : public GeodePopup {
+    class IndexManagerLayer : public CCLayer {\n        CCNode* m_mainLayer = nullptr;
         ScrollLayer* m_list = nullptr;
         CCMenu* m_footer = nullptr;
 
@@ -672,7 +698,7 @@ namespace emi {
                 auto editSprite = createGeodeButton("Edit", false, GeodeButtonSprite::Default);
                 auto edit = CCMenuItemExt::createSpriteExtra(editSprite, [this, i](auto) {
                     if (i >= sources.size()) return;
-                    auto popup = SourceEditorPopup::create(static_cast<int>(i), [] { IndexManagerPopup::create()->show(); });
+                    auto popup = SourceEditorPopup::create(static_cast<int>(i), [] { IndexManagerLayer::create()->show(); });
                     if (popup) { onClose(nullptr); popup->show(); }
                 });
                 edit->setID(fmt::format("emi-index-edit-{}", i));
@@ -725,7 +751,7 @@ namespace emi {
                 [this](auto) { onClose(nullptr); }));
             footer->addChild(CCMenuItemExt::createSpriteExtra(
                 createGeodeButton("Browse", false, GeodeButtonSprite::Default),
-                [this](auto) { onClose(nullptr); BrowseIndexesPopup::create([] { IndexManagerPopup::create()->show(); })->show(); }));
+                [this](auto) { onClose(nullptr); BrowseIndexesLayer::create([] { IndexManagerPopup::create()->show(); })->show(); }));
             footer->updateLayout();
             m_mainLayer->addChild(footer);
             m_footer = footer;
@@ -764,7 +790,7 @@ namespace emi {
             return true;
         }
     public:
-        static IndexManagerPopup* create() {
+        static IndexManagerLayer* create() {
             auto ret = new IndexManagerPopup();
             if (ret && ret->init()) { ret->autorelease(); return ret; }
             delete ret;
