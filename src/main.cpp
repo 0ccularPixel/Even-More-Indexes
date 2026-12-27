@@ -896,10 +896,39 @@ namespace emi {
         );
     }
 
+    static void copySelectedSource() {
+        if (selected < 0 || selected >= static_cast<int>(sources.size())) {
+            FLAlertLayer::create("No Selected Index", "Select an index first.", "OK")->show();
+            return;
+        }
+        auto const& source = sources[selected];
+        auto payload = fmt::format("EMI-SOURCE-v1\n{}\n{}", source.name, source.apiURL);
+        if (utils::clipboard::write(payload)) {
+            FLAlertLayer::create("Source Copied",
+                "The selected source's display name and API origin were copied in EMI's share format. On another device, use Import Clipboard URL in Index Tools to add it.",
+                "OK")->show();
+        } else {
+            FLAlertLayer::create("Clipboard Error",
+                "Geode could not write the selected source to the clipboard.", "OK")->show();
+        }
+    }
+
     static void addSourceFromClipboard() {
         auto raw = trim(utils::clipboard::read());
-        auto apiURL = normalizeAPIBaseURL(raw);
-        if (apiURL.empty()) {
+        std::string importedName;
+        std::string apiURL;
+        constexpr std::string_view sharePrefix = "EMI-SOURCE-v1\n";
+        if (raw.rfind(sharePrefix, 0) == 0) {
+            auto remainder = raw.substr(sharePrefix.size());
+            auto separator = remainder.find('\n');
+            if (separator != std::string::npos) {
+                importedName = trim(remainder.substr(0, separator));
+                apiURL = normalizeAPIBaseURL(trim(remainder.substr(separator + 1)));
+            }
+        } else {
+            apiURL = normalizeAPIBaseURL(raw);
+        }
+        if (apiURL.empty() || (!importedName.empty() && importedName.size() > 64)) {
             FLAlertLayer::create("Invalid Clipboard URL",
                 "Copy a plain HTTPS API origin such as https://index.example.com, then try again. Website paths and repository URLs are not accepted.",
                 "OK")->show();
@@ -915,9 +944,12 @@ namespace emi {
                 "You can store up to 32 sources. Remove one before importing another.", "OK")->show();
             return;
         }
-        auto name = apiURL.substr(std::string("https://").size());
-        if (name.rfind("www.", 0) == 0) name.erase(0, 4);
-        if (name.size() > 64) name.resize(64);
+        auto name = importedName;
+        if (name.empty()) {
+            name = apiURL.substr(std::string("https://").size());
+            if (name.rfind("www.", 0) == 0) name.erase(0, 4);
+            if (name.size() > 64) name.resize(64);
+        }
         sources.push_back({name, apiURL, false, -1});
         save();
         FLAlertLayer::create("Index Imported",
@@ -1111,7 +1143,7 @@ namespace emi {
 
     class IndexToolsPopup : public Popup {
         bool init() {
-            if (!Popup::init(360.f, 390.f)) return false;
+            if (!Popup::init(360.f, 420.f)) return false;
             setTitle("Index Tools");
             size_t online = 0, partial = 0, offline = 0, invalid = 0, unchecked = 0;
             for (auto const& source : sources) {
@@ -1129,7 +1161,7 @@ namespace emi {
                 "bigFont.fnt");
             summary->setAlignment(kCCTextAlignmentCenter);
             summary->setScale(.38f);
-            summary->setPosition({180.f, 335.f});
+            summary->setPosition({180.f, 365.f});
             summary->setID("emi-tools-health-summary");
             m_mainLayer->addChild(summary);
 
@@ -1142,22 +1174,26 @@ namespace emi {
                 menu->addChild(item);
                 m_mainLayer->addChild(menu);
             };
-            addButton("Copy Diagnostics", 105.f, 285.f, [] { copyDiagnosticsReport(); });
-            addButton("Remove Unavailable", 255.f, 285.f, [] { removeUnavailableSources(); });
-            addButton("Import Clipboard URL", 105.f, 245.f, [] { addSourceFromClipboard(); });
-            addButton("Add Example Index", 255.f, 245.f, [] {
+            addButton("Copy Diagnostics", 105.f, 330.f, [] { copyDiagnosticsReport(); });
+            addButton("Remove Unavailable", 255.f, 330.f, [] { removeUnavailableSources(); });
+            addButton("Copy Selected Source", 105.f, 290.f, [] { copySelectedSource(); });
+            addButton("Import Clipboard URL", 255.f, 290.f, [] { addSourceFromClipboard(); });
+            addButton("Add Example Index", 105.f, 250.f, [] {
                 addPreset("EMI Example Index", "https://emi-index.0ccularpixel.workers.dev");
             });
-            addButton("Active Health", 105.f, 205.f, [] { showSelectedHealth(); });
-            addButton("Open Active API", 255.f, 205.f, [] { openActiveAPI(); });
-            addButton("Sort A-Z", 105.f, 165.f, [] { sortSourcesAlphabetically(); });
-            addButton("Sort by Health", 255.f, 165.f, [] { sortSourcesByHealth(); });
-            addButton("Pin Online", 105.f, 125.f, [] { pinOnlineSources(); });
-            addButton("Pin Selected", 255.f, 125.f, [] { pinSelectedSource(true); });
-            addButton("Unpin Selected", 105.f, 85.f, [] { pinSelectedSource(false); });
-            addButton("Move Selected Top", 255.f, 85.f, [] { moveSelectedToGroupTop(); });
-            addButton("Unpin All", 105.f, 45.f, [] { unpinAllSources(); });
-            addButton("Use Geode Official", 255.f, 45.f, [] { selectOfficialSource(); });
+            addButton("Add Open Geode", 255.f, 250.f, [] {
+                addPreset("Open Geode Index", "https://open-geode.ir");
+            });
+            addButton("Active Health", 105.f, 210.f, [] { showSelectedHealth(); });
+            addButton("Open Active API", 255.f, 210.f, [] { openActiveAPI(); });
+            addButton("Sort A-Z", 105.f, 170.f, [] { sortSourcesAlphabetically(); });
+            addButton("Sort by Health", 255.f, 170.f, [] { sortSourcesByHealth(); });
+            addButton("Pin Online", 105.f, 130.f, [] { pinOnlineSources(); });
+            addButton("Pin Selected", 255.f, 130.f, [] { pinSelectedSource(true); });
+            addButton("Unpin Selected", 105.f, 90.f, [] { pinSelectedSource(false); });
+            addButton("Move Selected Top", 255.f, 90.f, [] { moveSelectedToGroupTop(); });
+            addButton("Unpin All", 105.f, 50.f, [] { unpinAllSources(); });
+            addButton("Use Geode Official", 255.f, 50.f, [] { selectOfficialSource(); });
             return true;
         }
     public:
