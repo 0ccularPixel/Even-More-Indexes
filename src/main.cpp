@@ -6,6 +6,7 @@
 #include <Geode/utils/web.hpp>
 #include <Geode/utils/async.hpp>
 #include <Geode/utils/general.hpp>
+#include <Geode/utils/file.hpp>
 #include <Geode/modify/FLAlertLayer.hpp>
 #include <Geode/modify/CCLayer.hpp>
 
@@ -378,6 +379,148 @@ namespace emi {
                 FLAlertLayer::create("Backup Restored",
                     "The backup has been applied. Press Refresh in the index manager to update the list.",
                     "OK")->show();
+            }
+        );
+    }
+
+
+    static matjson::Value createBackupJSON() {
+        matjson::Value entries = matjson::Value::array();
+        for (auto const& source : sources) {
+            entries.push(matjson::makeObject({
+                {"name", source.name},
+                {"apiURL", source.apiURL},
+                {"pinned", source.pinned},
+                {"unpinnedPosition", source.unpinnedPosition}
+            }));
+        }
+        auto activeURL = selected >= 0 && selected < static_cast<int>(sources.size())
+            ? sources[selected].apiURL : std::string{};
+        return matjson::makeObject({
+            {"format", "emi-index-backup"},
+            {"version", 1},
+            {"selectedURL", activeURL},
+            {"unverified", unverified},
+            {"useGeodeOfficial", Mod::get()->getSettingValue<bool>("use-geode-official")},
+            {"sources", std::move(entries)}
+        });
+    }
+
+    static void exportBackupToFile() {
+        file::FilePickOptions options;
+        options.defaultPath = asp::fs::Path("EMI-indexes.json");
+        options.filters.push_back({"EMI Index Backup", {"*.json"}});
+        async::spawn(
+            file::pick(file::PickMode::SaveFile, std::move(options)),
+            [](file::PickResult result) {
+                if (!result) {
+                    FLAlertLayer::create("Export Failed", "The save dialog could not be opened.", "OK")->show();
+                    return;
+                }
+                auto path = result.unwrap();
+                if (!path) return;
+                auto written = file::writeString(*path, createBackupJSON().dump());
+                if (!written) {
+                    FLAlertLayer::create("Export Failed", fmt::format("Could not write the JSON backup: {}", written.unwrapErr()), "OK")->show();
+                    return;
+                }
+                FLAlertLayer::create("Export Complete", "Your index list, selected index, pin order and EMI settings were saved as a JSON file.", "OK")->show();
+            }
+        );
+    }
+
+    static void importBackupFromFile() {
+        file::FilePickOptions options;
+        options.filters.push_back({"EMI Index Backup", {"*.json"}});
+        async::spawn(
+            file::pick(file::PickMode::OpenFile, std::move(options)),
+            [](file::PickResult result) {
+                if (!result) {
+                    FLAlertLayer::create("Import Failed", "The open dialog could not be opened.", "OK")->show();
+                    return;
+                }
+                auto path = result.unwrap();
+                if (!path) return;
+                auto contents = file::readString(*path);
+                if (!contents) {
+                    FLAlertLayer::create("Import Failed", fmt::format("Could not read the selected file: {}", contents.unwrapErr()), "OK")->show();
+                    return;
+                }
+                auto parsed = matjson::parse(contents.unwrap());
+                if (!parsed || !parsed.unwrap().isObject()) {
+                    FLAlertLayer::create("Invalid JSON", "The selected file is not a valid EMI JSON backup.", "OK")->show();
+                    return;
+                }
+                auto data = parsed.unwrap();
+                if (data["format"].asString().unwrapOr("") != "emi-index-backup" ||
+                    data["version"].asInt().unwrapOr(0) != 1 ||
+                    !data["sources"].isArray()) {
+                    FLAlertLayer::create("Unsupported Backup", "This JSON file is not a supported EMI index backup.", "OK")->show();
+                    return;
+                }
+                std::vector<IndexSource> imported;
+                std::unordered_set<std::string> seen;
+                auto const& array = data["sources"].asArray().unwrap();
+                if (array.empty() || array.size() > MAX_SOURCES) {
+                    FLAlertLayer::create("Invalid Backup", "The backup must contain between 1 and 32 index sources.", "OK")->show();
+                    return;
+                }
+                for (auto const& entry : array) {
+                    auto name = trim(entry["name"].asString().unwrapOr(""));
+                    auto url = normalizeAPIBaseURL(entry["apiURL"].asString().unwrapOr(""));
+                    auto pinned = entry["pinned"].asBool().unwrapOr(false);
+                    auto position = static_cast<int>(entry["unpinnedPosition"].asInt().unwrapOr(-1));
+                    auto key = url;
+                    std::transform(key.begin(), key.end(), key.begin(),
+                        [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+                    if (name.empty() || name.size() > 64 || url.empty() || !seen.insert(key).second) {
+                        FLAlertLayer::create("Invalid Backup", "The JSON contains an invalid or duplicate index entry. Nothing was imported.", "OK")->show();
+                        return;
+                    }
+                    imported.push_back({name, url, pinned, position});
+                }
+                auto activeURL = normalizeAPIBaseURL(data["selectedURL"].asString().unwrapOr(""));
+                bool importedUnverified = data["unverified"].asBool().unwrapOr(false);
+                bool importedOfficialLock = data["useGeodeOfficial"].asBool().unwrapOr(false);
+                createQuickPopup(
+                    "Import Index Backup",
+                    fmt::format("Found {} valid index source(s). Merge adds missing indexes; Replace overwrites the current list and settings.", imported.size()),
+                    "Merge", "Replace",
+                    [imported = std::move(imported), activeURL, importedUnverified, importedOfficialLock](FLAlertLayer*, bool replace) mutable {
+                        auto currentURL = selected >= 0 && selected < static_cast<int>(sources.size())
+                            ? sources[selected].apiURL : std::string{};
+                        if (replace) {
+                            sources = std::move(imported);
+                            unverified = importedUnverified;
+                            Mod::get()->setSettingValue("use-geode-official", importedOfficialLock);
+                            auto active = std::find_if(sources.begin(), sources.end(),
+                                [&](IndexSource const& item) { return item.apiURL == activeURL; });
+                            selected = active == sources.end() ? 0 : static_cast<int>(std::distance(sources.begin(), active));
+                        } else {
+                            size_t added = 0;
+                            for (auto const& item : imported) {
+                                if (sources.size() >= MAX_SOURCES) break;
+                                if (sourceAlreadyExists(item.apiURL)) continue;
+                                if (item.pinned) {
+                                    auto firstUnpinned = std::find_if(sources.begin(), sources.end(),
+                                        [](IndexSource const& source) { return !source.pinned; });
+                                    sources.insert(firstUnpinned, item);
+                                } else sources.push_back(item);
+                                ++added;
+                            }
+                            auto active = std::find_if(sources.begin(), sources.end(),
+                                [&](IndexSource const& item) { return item.apiURL == currentURL; });
+                            selected = active == sources.end() ? 0 : static_cast<int>(std::distance(sources.begin(), active));
+                            if (added == 0) {
+                                FLAlertLayer::create("Nothing Imported", "Every index is already present or the 32-index limit has been reached.", "OK")->show();
+                                return;
+                            }
+                        }
+                        ensureOpenGeodeIndexSource();
+                        save();
+                        FLAlertLayer::create("Import Complete", "The JSON backup has been imported. Refresh the manager if the list does not update immediately.", "OK")->show();
+                    }
+                );
             }
         );
     }
@@ -951,26 +1094,58 @@ namespace emi {
         static IndexToolsPopup* create() { auto ret = new IndexToolsPopup(); if (ret && ret->init()) { ret->autorelease(); return ret; } delete ret; return nullptr; }
     };
 
-    class IndexInfoPopup : public Popup {
-        bool init() {
-            if (!Popup::init(330.f, 205.f)) return false;
-            setTitle("Index Info");
-            auto addLine = [&](char const* text, float y, ccColor3B color) { auto label = CCLabelBMFont::create(text, "bigFont.fnt"); label->setScale(.42f); label->setColor(color); label->setPosition({165.f, y}); m_mainLayer->addChild(label); };
-            addLine("Green: Online  |  Orange: Partial", 145.f, {105, 225, 125});
-            addLine("Red: Offline  |  Grey: Invalid / Paused", 115.f, {220, 220, 220});
-            addLine("Select a row to use that index.", 78.f, {210, 210, 210});
-            addLine("Pins stay above unpinned indexes.", 52.f, {210, 210, 210});
-            addLine("Enter an HTTPS API origin, not a website URL.", 26.f, {210, 210, 210});
+    class IndexInfoPanel : public CCNode {
+        std::function<void()> m_onClose;
+        bool init(std::function<void()> onClose) {
+            if (!CCNode::init()) return false;
+            m_onClose = std::move(onClose);
+            auto panel = CCLayerColor::create({22, 29, 43, 245}, 220.f, 112.f);
+            panel->setAnchorPoint({0.5f, 0.5f});
+            panel->setPosition({0.f, 0.f});
+            addChild(panel);
+            auto title = CCLabelBMFont::create("INDEX INFO", "goldFont.fnt");
+            title->setScale(.52f);
+            title->setPosition({110.f, 94.f});
+            addChild(title);
+            auto line = [&](char const* text, float y, ccColor3B color) {
+                auto label = CCLabelBMFont::create(text, "bigFont.fnt");
+                label->setScale(.34f);
+                label->setColor(color);
+                label->setAnchorPoint({0.f, .5f});
+                label->setPosition({12.f, y});
+                addChild(label);
+            };
+            line("Green: Online   Orange: Partial", 70.f, {130, 235, 145});
+            line("Red: Offline   Grey: Invalid / Paused", 49.f, {215, 215, 215});
+            line("Select an index to route Geode through it.", 28.f, {220, 220, 220});
+            auto menu = CCMenu::create();
+            menu->setPosition({0.f, 0.f});
+            auto close = CCMenuItemExt::createSpriteExtra(
+                ButtonSprite::create("X", "goldFont.fnt", "GJ_button_01.png", .38f),
+                [this](auto) {
+                    if (m_onClose) m_onClose();
+                    this->removeFromParent();
+                }
+            );
+            close->setPosition({202.f, 94.f});
+            menu->addChild(close);
+            addChild(menu, 2);
             return true;
         }
     public:
-        static IndexInfoPopup* create() { auto ret = new IndexInfoPopup(); if (ret && ret->init()) { ret->autorelease(); return ret; } delete ret; return nullptr; }
+        static IndexInfoPanel* create(std::function<void()> onClose) {
+            auto ret = new IndexInfoPanel();
+            if (ret && ret->init(std::move(onClose))) { ret->autorelease(); return ret; }
+            delete ret;
+            return nullptr;
+        }
     };
 
     // Index favicons are served as ICO files. Cocos cannot decode ICO
     // containers directly, so unwrap the largest embedded image (PNG or
     // 32-bit DIB) and upload it as a regular Cocos texture.
     static void loadSourceIcon(CCNode* row, std::string iconURL) {
+        if (!Mod::get()->getSettingValue<bool>("show-index-icons")) return;
         Ref<CCNode> rowRef = row;
         async::spawn(
             web::WebRequest().timeout(asp::Duration::fromSecs(10)).get(iconURL),
@@ -1059,16 +1234,21 @@ namespace emi {
                     image->release();
                     return;
                 }
-                auto texture = new CCTexture2D();
-                if (!texture->initWithImage(image)) {
-                    texture->release();
-                    image->release();
-                    return;
-                }
-                auto sprite = CCSprite::createWithTexture(texture);
-                texture->release();
                 auto width = image->getWidth();
                 auto height = image->getHeight();
+                auto iconDirectory = Mod::get()->getSaveDir() / "index-icons";
+                file::createDirectoryAll(iconDirectory);
+                auto iconPath = iconDirectory / fmt::format("{}.png", std::hash<std::string>{}(iconURL));
+                auto iconPathString = iconPath.string();
+                bool savedPNG = image->saveToFile(iconPathString.c_str());
+                auto sprite = savedPNG ? CCSprite::create(iconPathString.c_str()) : nullptr;
+                if (!sprite) {
+                    auto texture = new CCTexture2D();
+                    if (texture->initWithImage(image)) {
+                        sprite = CCSprite::createWithTexture(texture);
+                    }
+                    texture->release();
+                }
                 image->release();
                 if (!sprite) return;
                 sprite->setPosition({13.f, 13.f});
@@ -1416,6 +1596,7 @@ namespace emi {
             editIcon->setScale(.25f);
             edit->setContentSize({16.f, 16.f});
             editIcon->setPosition({8.f, 8.f});
+            edit->setScale(1.6f); // 1.6x visual size and hitbox
             edit->m_scaleMultiplier = 1.28f;
             edit->setPosition({338.f, 13.f});
             controls->addChild(edit);
@@ -1425,27 +1606,30 @@ namespace emi {
             CCNode* deleteIcon = CCSprite::createWithSpriteFrameName("GJ_trashBtn_001.png");
             auto remove = CCMenuItemExt::createSpriteExtra(deleteIcon, [this, i](auto) {
                 if (i >= sources.size()) return;
-                createQuickPopup(
-                    "Delete Index",
-                    fmt::format("Are you sure you want to delete {} from your index list?", sources[i].name),
-                    "Cancel", "Delete",
-                    [this, i](FLAlertLayer*, bool confirmed) {
-                        if (!confirmed || i >= sources.size()) return;
-                        auto activeURL = selected >= 0 && selected < static_cast<int>(sources.size())
-                            ? sources[selected].apiURL : std::string{};
-                        sources.erase(sources.begin() + static_cast<int>(i));
-                        if (sources.empty()) selected = 0;
-                        else {
-                            auto active = std::find_if(sources.begin(), sources.end(),
-                                [&](IndexSource const& item) { return item.apiURL == activeURL; });
-                            selected = active == sources.end()
-                                ? std::min(static_cast<int>(i), static_cast<int>(sources.size()) - 1)
-                                : static_cast<int>(std::distance(sources.begin(), active));
-                        }
-                        save();
-                        refresh();
+                auto eraseSource = [this, i] {
+                    if (i >= sources.size()) return;
+                    auto activeURL = selected >= 0 && selected < static_cast<int>(sources.size())
+                        ? sources[selected].apiURL : std::string{};
+                    sources.erase(sources.begin() + static_cast<int>(i));
+                    if (sources.empty()) selected = 0;
+                    else {
+                        auto active = std::find_if(sources.begin(), sources.end(),
+                            [&](IndexSource const& item) { return item.apiURL == activeURL; });
+                        selected = active == sources.end()
+                            ? std::min(static_cast<int>(i), static_cast<int>(sources.size()) - 1)
+                            : static_cast<int>(std::distance(sources.begin(), active));
                     }
-                );
+                    save();
+                    refresh();
+                };
+                if (Mod::get()->getSettingValue<bool>("confirm-index-delete")) {
+                    createQuickPopup(
+                        "Delete Index",
+                        fmt::format("Are you sure you want to delete {} from your index list?", sources[i].name),
+                        "Cancel", "Delete",
+                        [eraseSource](FLAlertLayer*, bool confirmed) { if (confirmed) eraseSource(); }
+                    );
+                } else eraseSource();
             });
             remove->setID(fmt::format("emi-index-delete-{}", i));
             deleteIcon->setScale(.48f);
@@ -1475,32 +1659,134 @@ namespace emi {
 
         void buildFooter() {
             if (m_footer) { m_mainLayer->removeChild(m_footer, true); m_footer = nullptr; }
-            for (auto id : {"emi-index-add-menu", "emi-index-refresh-menu", "emi-index-settings-menu", "emi-index-info-menu", "emi-index-tools-menu", "emi-index-import-menu", "emi-index-export-menu", "emi-index-bulk-menu"}) {
+            for (auto id : {"emi-index-bottom-left-menu", "emi-index-bottom-right-menu", "emi-index-top-right-menu",
+                "emi-index-add-menu", "emi-index-refresh-menu", "emi-index-settings-menu", "emi-index-info-menu",
+                "emi-index-tools-menu", "emi-index-import-menu", "emi-index-export-menu", "emi-index-bulk-menu"}) {
                 if (auto node = m_mainLayer->getChildByID(id)) m_mainLayer->removeChild(node, true);
             }
-            auto footer = CCMenu::create(); footer->setID("emi-index-manager-footer"); footer->setPosition({m_mainLayer->getContentWidth() / 2.f, 22.f}); m_mainLayer->addChild(footer); m_footer = footer;
-            auto addMenu = CCMenu::create(); addMenu->setID("emi-index-add-menu"); addMenu->setPosition({417.f, 7.f});
+
+            // Three grouped menus keep the hierarchy tidy in DevTools.
+            auto bottomLeft = CCMenu::create();
+            bottomLeft->setID("emi-index-bottom-left-menu");
+            bottomLeft->setPosition({0.f, 0.f});
+            m_mainLayer->addChild(bottomLeft);
+
+            auto bottomRight = CCMenu::create();
+            bottomRight->setID("emi-index-bottom-right-menu");
+            bottomRight->setPosition({360.f, 0.f});
+            m_mainLayer->addChild(bottomRight);
+
+            auto topRight = CCMenu::create();
+            topRight->setID("emi-index-top-right-menu");
+            topRight->setPosition({321.f, 228.f});
+            m_mainLayer->addChild(topRight);
+
+            auto addButton = [](CCMenu* menu, char const* id, char const* frame,
+                CCPoint position, float iconScale, float hitboxScale, std::function<void()> callback) {
+                auto icon = CCSprite::createWithSpriteFrameName(frame);
+                auto item = CCMenuItemExt::createSpriteExtra(icon,
+                    [callback = std::move(callback)](auto) { callback(); });
+                item->setID(id);
+                if (icon) {
+                    icon->setScale(iconScale);
+                    auto size = icon->getContentSize();
+                    item->setContentSize({std::max(16.f, size.width * hitboxScale),
+                                          std::max(16.f, size.height * hitboxScale)});
+                    icon->setPosition(item->getContentSize() / 2.f);
+                }
+                item->setPosition(position);
+                menu->addChild(item);
+                return item;
+            };
+
+            auto refreshIcon = CCSprite::createWithSpriteFrameName("GJ_updateBtn_001.png");
+            if (!refreshIcon) refreshIcon = CCSprite::createWithSpriteFrameName("GJ_reloadBtn_001.png");
+            auto refresh = CCMenuItemExt::createSpriteExtra(refreshIcon, [this](auto) { this->refresh(); });
+            refresh->setID("emi-index-refresh");
+            if (refreshIcon) refreshIcon->setScale(1.06f);
+            refresh->setPosition({5.f, 12.f});
+            refresh->setContentSize({30.f, 30.f});
+            bottomLeft->addChild(refresh);
+
+            auto settingsIcon = CCSprite::createWithSpriteFrameName("GJ_optionsBtn_001.png");
+            auto settings = CCMenuItemExt::createSpriteExtra(settingsIcon, [](auto) { openSettingsPopup(Mod::get()); });
+            settings->setID("emi-index-settings");
+            if (settingsIcon) settingsIcon->setScale(1.f);
+            settings->setPosition({25.f, 12.f});
+            settings->setContentSize({34.f, 34.f});
+            bottomLeft->addChild(settings);
+
+            // Tools uses the exact side-button config frame from GameSheet03.
+            addButton(bottomRight, "emi-index-tools", "sideBtn_config_001.png",
+                {5.f, 12.f}, .43f, 1.6f, [] {
+                    auto popup = IndexToolsPopup::create();
+                    if (popup) popup->show();
+                });
+
+            // Both file actions are grouped under the bottom-right menu. Their
+            // larger touch areas are deliberately separated vertically.
+            auto importIcon = CCSprite::createWithSpriteFrameName("GJ_importBtn_001.png");
+            auto importItem = CCMenuItemExt::createSpriteExtra(importIcon, [](auto) { importBackupFromFile(); });
+            importItem->setID("emi-index-import");
+            if (importIcon) {
+                importIcon->setScale(1.128f); // 2.35x the former .48 scale
+                auto size = importIcon->getContentSize();
+                importItem->setContentSize({std::max(28.f, size.width * 1.128f), std::max(28.f, size.height * 1.128f)});
+                importIcon->setPosition(importItem->getContentSize() / 2.f);
+            }
+            importItem->setPosition({-6.f, 42.f});
+            bottomRight->addChild(importItem);
+
+            auto exportIcon = CCSprite::createWithSpriteFrameName("GJ_exportBtn_001.png");
+            auto exportItem = CCMenuItemExt::createSpriteExtra(exportIcon, [](auto) { exportBackupToFile(); });
+            exportItem->setID("emi-index-export");
+            if (exportIcon) {
+                exportIcon->setScale(1.128f); // 2.35x the former .48 scale
+                auto size = exportIcon->getContentSize();
+                exportItem->setContentSize({std::max(28.f, size.width * 1.128f), std::max(28.f, size.height * 1.128f)});
+                exportIcon->setPosition(exportItem->getContentSize() / 2.f);
+            }
+            exportItem->setPosition({-6.f, 5.f});
+            bottomRight->addChild(exportItem);
+
             auto addIcon = CCSprite::createWithSpriteFrameName("geode.loader/file-add.png");
-            auto add = CCMenuItemExt::createSpriteExtra(addIcon, [this](auto) { auto editor = SourceEditorPopup::create(-1, [this] { refresh(); }); if (editor) editor->show(); });
-            add->setID("emi-index-add"); if (addIcon) addIcon->setScale(1.35f); add->m_scaleMultiplier = 1.32f; addMenu->addChild(add); m_mainLayer->addChild(addMenu);
-            auto refreshMenu = CCMenu::create(); refreshMenu->setID("emi-index-refresh-menu"); refreshMenu->setPosition({5.f, 12.f});
-            auto refreshIcon = CCSprite::createWithSpriteFrameName("GJ_updateBtn_001.png"); if (!refreshIcon) refreshIcon = CCSprite::createWithSpriteFrameName("GJ_reloadBtn_001.png");
-            auto reload = CCMenuItemExt::createSpriteExtra(refreshIcon, [this](auto) { refresh(); }); reload->setID("emi-index-refresh"); if (refreshIcon) refreshIcon->setScale(1.06f); reload->m_scaleMultiplier = 1.32f; refreshMenu->addChild(reload); m_mainLayer->addChild(refreshMenu);
-            auto settingsMenu = CCMenu::create(); settingsMenu->setID("emi-index-settings-menu"); settingsMenu->setPosition({33.f, 12.f});
-            auto settingsIcon = CCSprite::createWithSpriteFrameName("GJ_optionsBtn_001.png"); auto settings = CCMenuItemExt::createSpriteExtra(settingsIcon, [](auto) { openSettingsPopup(Mod::get()); });
-            settings->setID("emi-index-settings"); if (settingsIcon) settingsIcon->setScale(1.f); settings->m_scaleMultiplier = 1.32f; settingsMenu->addChild(settings); m_mainLayer->addChild(settingsMenu);
-            auto infoMenu = CCMenu::create(); infoMenu->setID("emi-index-info-menu"); infoMenu->setPosition({369.f, 252.f});
-            auto infoIcon = CCSprite::createWithSpriteFrameName("GJ_infoBtn_001.png"); auto info = CCMenuItemExt::createSpriteExtra(infoIcon, [](auto) { auto popup = IndexInfoPopup::create(); if (popup) popup->show(); });
-            info->setID("emi-index-info"); info->setScale(.39f); info->m_scaleMultiplier = 1.25f; infoMenu->addChild(info); m_mainLayer->addChild(infoMenu);
-            auto toolsMenu = CCMenu::create(); toolsMenu->setID("emi-index-tools-menu"); toolsMenu->setPosition({303.f, -5.f});
-            auto toolsIcon = CCSprite::createWithSpriteFrameName("GJ_creatorBtn_001.png"); auto tools = CCMenuItemExt::createSpriteExtra(toolsIcon, [](auto) { auto popup = IndexToolsPopup::create(); if (popup) popup->show(); });
-            tools->setID("emi-index-tools"); if (toolsIcon) toolsIcon->setScale(.43f); tools->m_scaleMultiplier = 1.2f; toolsMenu->addChild(tools); m_mainLayer->addChild(toolsMenu);
-            auto importMenu = CCMenu::create(); importMenu->setID("emi-index-import-menu"); importMenu->setPosition({350.f, 7.f});
-            auto importIcon = CCSprite::createWithSpriteFrameName("GJ_importBtn_001.png"); auto importItem = CCMenuItemExt::createSpriteExtra(importIcon, [](auto) { addSourceFromClipboard(); });
-            importItem->setID("emi-index-import"); if (importIcon) importIcon->setScale(.48f); importItem->m_scaleMultiplier = 1.2f; importMenu->addChild(importItem); m_mainLayer->addChild(importMenu);
-            auto exportMenu = CCMenu::create(); exportMenu->setID("emi-index-export-menu"); exportMenu->setPosition({384.f, 7.f});
-            auto exportIcon = CCSprite::createWithSpriteFrameName("GJ_exportBtn_001.png"); auto exportItem = CCMenuItemExt::createSpriteExtra(exportIcon, [](auto) { exportBackup(); });
-            exportItem->setID("emi-index-export"); if (exportIcon) exportIcon->setScale(.48f); exportItem->m_scaleMultiplier = 1.2f; exportMenu->addChild(exportItem); m_mainLayer->addChild(exportMenu);
+            auto add = CCMenuItemExt::createSpriteExtra(addIcon, [this](auto) {
+                auto editor = SourceEditorPopup::create(-1, [this] { refresh(); });
+                if (editor) editor->show();
+            });
+            add->setID("emi-index-add");
+            if (addIcon) addIcon->setScale(1.35f);
+            add->setContentSize({36.f, 36.f});
+            add->setPosition({57.f, 7.f});
+            bottomRight->addChild(add);
+
+            // Top-right group is anchored so its child sits at the requested
+            // local coordinate (48, 24), retaining the manager's top-right placement.
+            auto infoIcon = CCSprite::createWithSpriteFrameName("GJ_infoIcon_001.png");
+            auto info = CCMenuItemExt::createSpriteExtra(infoIcon, [this](auto) {
+                if (auto existing = m_mainLayer->getChildByID("emi-index-info-panel")) {
+                    existing->removeFromParent();
+                    return;
+                }
+                if (auto button = m_mainLayer->getChildByID("emi-index-info")) {
+                    button->runAction(CCScaleTo::create(.12f, .26f));
+                }
+                auto panel = IndexInfoPanel::create([this] {
+                    if (auto button = m_mainLayer->getChildByID("emi-index-info")) {
+                        button->runAction(CCScaleTo::create(.12f, .39f));
+                    }
+                });
+                if (panel) {
+                    panel->setID("emi-index-info-panel");
+                    panel->setPosition({-205.f, -105.f});
+                    m_mainLayer->addChild(panel, 20);
+                }
+            });
+            info->setID("emi-index-info");
+            if (infoIcon) infoIcon->setScale(.39f);
+            info->setContentSize({30.f, 30.f});
+            info->setPosition({48.f, 24.f});
+            topRight->addChild(info);
         }
         bool init() {
             if (!Popup::init(420.f, 280.f)) return false;
