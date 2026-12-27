@@ -564,9 +564,14 @@ namespace emi {
             row->addChild(statusInner);
 
             auto statusURL = sources[i].apiURL + "/v1/mods?limit=1";
+            Ref<CCLabelBMFont> statusLabelRef = statusLabel;
+            Ref<CCDrawNode> statusInnerRef = statusInner;
             async::spawn(
                 web::WebRequest().timeout(std::chrono::seconds(12)).get(statusURL),
-                [statusLabel, statusInner](web::WebResponse response) {
+                [statusLabelRef, statusInnerRef](web::WebResponse response) {
+                    if (!statusLabelRef || !statusInnerRef) return;
+                    auto statusLabel = statusLabelRef;
+                    auto statusInner = statusInnerRef;
                     statusInner->clear();
                     ccColor4B unused = {0, 0, 0, 0};
                     ccColor4F dotColor = ccc4f(0.9f, 0.18f, 0.18f, 1.f);
