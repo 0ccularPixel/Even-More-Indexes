@@ -793,7 +793,7 @@ namespace emi {
                 "A website URL, repository URL, or URL containing an API path is not a valid API base URL.");
 
             auto actions = CCMenu::create();
-            actions->setPosition({center, 15.f});
+            actions->setPosition({center, 42.f});
             actions->setLayout(RowLayout::create()->setGap(7.f));
             actions->addChild(CCMenuItemExt::createSpriteExtra(
                 ButtonSprite::create("Copy URL", "goldFont.fnt", "GJ_button_01.png", .48f),
@@ -808,7 +808,7 @@ namespace emi {
             m_mainLayer->addChild(actions);
 
             auto presets = CCMenu::create();
-            presets->setPosition({center, -17.f});
+            presets->setPosition({center, 15.f});
             presets->setLayout(RowLayout::create()->setGap(8.f));
             presets->addChild(CCMenuItemExt::createSpriteExtra(
                 ButtonSprite::create("Add Geode Official", "goldFont.fnt", "GJ_button_01.png", .46f),
