@@ -375,17 +375,17 @@ namespace emi {
                 "Discover community indexes and subscribe to them", "bigFont.fnt");
             intro->setScale(.38f);
             intro->setOpacity(210);
-            intro->setPosition({215.f, 352.f});
+            intro->setPosition({215.f, 340.f});
             m_mainLayer->addChild(intro);
 
             auto section = CCLabelBMFont::create("FEATURED INDEXES", "goldFont.fnt");
             section->setScale(.42f);
             section->setAnchorPoint({0.f, .5f});
-            section->setPosition({22.f, 319.f});
+            section->setPosition({22.f, 307.f});
             m_mainLayer->addChild(section);
 
-            auto list = ScrollLayer::create(CCSize{394.f, 232.f}, true, true);
-            list->setPosition({215.f, 167.f});
+            auto list = ScrollLayer::create(CCSize{394.f, 220.f}, true, true);
+            list->setPosition({215.f, 150.f});
             list->setID("emi-browse-scroll-frame");
             list->m_contentLayer->setPosition({0.f, 0.f});
             list->m_contentLayer->setID("emi-browse-scroll-content");
@@ -497,7 +497,7 @@ namespace emi {
             search->setID("emi-browse-search");
             search->setMaxCharCount(64);
             search->setCommonFilter(CommonFilter::Text);
-            search->setPosition({215.f, 283.f});
+            search->setPosition({215.f, 275.f});
             search->setCallback([searchableRows, content = Ref<CCNode>(list->m_contentLayer)](std::string const& value) mutable {
                 auto query = value;
                 std::transform(query.begin(), query.end(), query.begin(),
@@ -511,8 +511,8 @@ namespace emi {
 
             list->m_contentLayer->updateLayout();
             m_mainLayer->addChild(list);
-            auto browseBorders = createGeodeListBorders({394.f, 232.f});
-            browseBorders->setPosition({215.f, 167.f});
+            auto browseBorders = createGeodeListBorders({394.f, 220.f});
+            browseBorders->setPosition({215.f, 150.f});
             m_mainLayer->addChild(browseBorders, 10);
 
             auto close = CCMenuItemExt::createSpriteExtra(
