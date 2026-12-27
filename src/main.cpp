@@ -408,7 +408,6 @@ namespace emi {
                 {"health-check-timeout", Mod::get()->getSettingValue<int>("health-check-timeout")},
                 {"quick-access-button", Mod::get()->getSettingValue<bool>("quick-access-button")},
                 {"developer-mode", Mod::get()->getSettingValue<bool>("developer-mode")},
-                {"show-index-icons", Mod::get()->getSettingValue<bool>("show-index-icons")},
                 {"confirm-index-delete", Mod::get()->getSettingValue<bool>("confirm-index-delete")}
             })},
             {"sources", std::move(entries)}
@@ -497,7 +496,6 @@ namespace emi {
                 int importedHealthTimeout = static_cast<int>(backupSettings["health-check-timeout"].asInt().unwrapOr(Mod::get()->getSettingValue<int>("health-check-timeout")));
                 bool importedQuickAccess = backupSettings["quick-access-button"].asBool().unwrapOr(Mod::get()->getSettingValue<bool>("quick-access-button"));
                 bool importedDeveloperMode = backupSettings["developer-mode"].asBool().unwrapOr(Mod::get()->getSettingValue<bool>("developer-mode"));
-                bool importedShowIcons = backupSettings["show-index-icons"].asBool().unwrapOr(Mod::get()->getSettingValue<bool>("show-index-icons"));
                 bool importedConfirmDelete = backupSettings["confirm-index-delete"].asBool().unwrapOr(Mod::get()->getSettingValue<bool>("confirm-index-delete"));
                 importedHealthTimeout = std::clamp(importedHealthTimeout, 2, 12);
                 createQuickPopup(
@@ -506,7 +504,7 @@ namespace emi {
                     "Merge", "Replace",
                     [imported = std::move(imported), activeURL, importedUnverified, importedOfficialLock,
                      importedCheckHealth, importedStatusLabels, importedHealthTimeout, importedQuickAccess,
-                     importedDeveloperMode, importedShowIcons, importedConfirmDelete](FLAlertLayer*, bool replace) mutable {
+                     importedDeveloperMode, importedConfirmDelete](FLAlertLayer*, bool replace) mutable {
                         auto currentURL = selected >= 0 && selected < static_cast<int>(sources.size())
                             ? sources[selected].apiURL : std::string{};
                         if (replace) {
@@ -518,7 +516,6 @@ namespace emi {
                             Mod::get()->setSettingValue("health-check-timeout", importedHealthTimeout);
                             Mod::get()->setSettingValue("quick-access-button", importedQuickAccess);
                             Mod::get()->setSettingValue("developer-mode", importedDeveloperMode);
-                            Mod::get()->setSettingValue("show-index-icons", importedShowIcons);
                             Mod::get()->setSettingValue("confirm-index-delete", importedConfirmDelete);
                             auto active = std::find_if(sources.begin(), sources.end(),
                                 [&](IndexSource const& item) { return item.apiURL == activeURL; });
@@ -1170,132 +1167,6 @@ namespace emi {
         }
     };
 
-    // Index favicons are served as ICO files. Cocos cannot decode ICO
-    // containers directly, so unwrap the largest embedded image (PNG or
-    // 32-bit DIB) and upload it as a regular Cocos texture.
-    static void loadSourceIcon(CCNode* row, std::string iconURL) {
-        if (!Mod::get()->getSettingValue<bool>("show-index-icons")) return;
-        Ref<CCNode> rowRef = row;
-        auto iconDirectory = Mod::get()->getSaveDir() / "index-icons";
-        (void)file::createDirectoryAll(iconDirectory);
-        auto iconPath = iconDirectory / fmt::format("{}.png", std::hash<std::string>{}(iconURL));
-        auto iconPathString = iconPath.string();
-        if (auto cached = CCSprite::create(iconPathString.c_str())) {
-            cached->setPosition({13.f, 13.f});
-            auto size = cached->getContentSize();
-            auto maxDimension = std::max(size.width, size.height);
-            if (maxDimension > 0.f) cached->setScale(18.f / maxDimension);
-            rowRef->addChild(cached, 2);
-            return;
-        }
-        async::spawn(
-            web::WebRequest().timeout(asp::Duration::fromSecs(10)).get(iconURL),
-            [rowRef, iconPathString](web::WebResponse response) {
-                if (!rowRef || !response.ok()) return;
-                auto const& bytes = response.data();
-                if (bytes.size() < 22) return;
-
-                auto read16 = [&](size_t at) -> std::uint16_t {
-                    return static_cast<std::uint16_t>(bytes[at]) |
-                        (static_cast<std::uint16_t>(bytes[at + 1]) << 8);
-                };
-                auto read32 = [&](size_t at) -> std::uint32_t {
-                    return static_cast<std::uint32_t>(bytes[at]) |
-                        (static_cast<std::uint32_t>(bytes[at + 1]) << 8) |
-                        (static_cast<std::uint32_t>(bytes[at + 2]) << 16) |
-                        (static_cast<std::uint32_t>(bytes[at + 3]) << 24);
-                };
-                if (read16(0) != 0 || read16(2) != 1) return;
-                auto count = read16(4);
-                if (!count || bytes.size() < 6 + static_cast<size_t>(count) * 16) return;
-
-                size_t bestEntry = 6;
-                unsigned bestArea = 0;
-                for (size_t n = 0; n < count; ++n) {
-                    auto entry = 6 + n * 16;
-                    unsigned width = bytes[entry] ? bytes[entry] : 256;
-                    unsigned height = bytes[entry + 1] ? bytes[entry + 1] : 256;
-                    auto area = width * height;
-                    if (area > bestArea) {
-                        bestArea = area;
-                        bestEntry = entry;
-                    }
-                }
-
-                auto imageLength = read32(bestEntry + 8);
-                auto imageOffset = read32(bestEntry + 12);
-                if (!imageLength || imageOffset > bytes.size() ||
-                    imageLength > bytes.size() - imageOffset) return;
-
-                auto imageData = bytes.data() + imageOffset;
-                CCImage* image = new CCImage();
-                bool loaded = false;
-                static constexpr unsigned char pngSignature[] = {
-                    0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A
-                };
-                if (imageLength >= sizeof(pngSignature) &&
-                    std::equal(std::begin(pngSignature), std::end(pngSignature), imageData)) {
-                    loaded = image->initWithImageData(
-                        const_cast<std::uint8_t*>(imageData),
-                        static_cast<int>(imageLength), CCImage::kFmtPng
-                    );
-                } else if (imageLength >= 40) {
-                    auto headerSize = read32(imageOffset);
-                    auto width = static_cast<std::int32_t>(read32(imageOffset + 4));
-                    auto doubledHeight = static_cast<std::int32_t>(read32(imageOffset + 8));
-                    auto bitDepth = read16(imageOffset + 14);
-                    auto compression = read32(imageOffset + 16);
-                    auto height = doubledHeight / 2;
-                    if (headerSize >= 40 && width > 0 && height > 0 &&
-                        width <= 512 && height <= 512 && bitDepth == 32 && compression == 0) {
-                        auto pixelOffset = static_cast<size_t>(imageOffset) + headerSize;
-                        auto pixelBytes = static_cast<size_t>(width) * height * 4;
-                        if (pixelOffset <= bytes.size() && pixelBytes <= bytes.size() - pixelOffset) {
-                            std::vector<std::uint8_t> rgba(pixelBytes);
-                            for (int y = 0; y < height; ++y) {
-                                auto sourceY = height - 1 - y;
-                                for (int x = 0; x < width; ++x) {
-                                    auto src = pixelOffset + (static_cast<size_t>(sourceY) * width + x) * 4;
-                                    auto dst = (static_cast<size_t>(y) * width + x) * 4;
-                                    rgba[dst] = bytes[src + 2];
-                                    rgba[dst + 1] = bytes[src + 1];
-                                    rgba[dst + 2] = bytes[src];
-                                    rgba[dst + 3] = bytes[src + 3];
-                                }
-                            }
-                            loaded = image->initWithImageData(
-                                rgba.data(), static_cast<int>(rgba.size()),
-                                CCImage::kFmtRawData, width, height, 8
-                            );
-                        }
-                    }
-                }
-
-                if (!loaded) {
-                    image->release();
-                    return;
-                }
-                auto width = image->getWidth();
-                auto height = image->getHeight();
-                bool savedPNG = image->saveToFile(iconPathString.c_str());
-                auto sprite = savedPNG ? CCSprite::create(iconPathString.c_str()) : nullptr;
-                if (!sprite) {
-                    auto texture = new CCTexture2D();
-                    if (texture->initWithImage(image)) {
-                        sprite = CCSprite::createWithTexture(texture);
-                    }
-                    texture->release();
-                }
-                image->release();
-                if (!sprite) return;
-                sprite->setPosition({13.f, 13.f});
-                auto maxDimension = std::max(width, height);
-                if (maxDimension > 0) sprite->setScale(18.f / maxDimension);
-                rowRef->addChild(sprite, 2);
-            }
-        );
-    }
-
     class IndexManagerPopup : public Popup {
         ScrollLayer* m_list = nullptr;
         NineSlice* m_listBackground = nullptr;
@@ -1383,7 +1254,6 @@ namespace emi {
             label->setPosition({36.f, 13.f});
             if (static_cast<int>(i) == selected) label->setColor({160, 220, 255});
             row->addChild(label);
-            loadSourceIcon(row, sources[i].apiURL + "/favicon.ico");
 
             auto statusLabel = CCLabelBMFont::create("Checking", "bigFont.fnt");
             statusLabel->setID(fmt::format("emi-index-status-{}", i));
@@ -1710,7 +1580,7 @@ namespace emi {
 
             auto bottomRight = CCMenu::create();
             bottomRight->setID("emi-index-bottom-right-menu");
-            bottomRight->setPosition({360.f, 30.f});
+            bottomRight->setPosition({0.f, 0.f});
             m_mainLayer->addChild(bottomRight);
 
             auto topRight = CCMenu::create();
@@ -1740,22 +1610,22 @@ namespace emi {
             if (!refreshIcon) refreshIcon = CCSprite::createWithSpriteFrameName("GJ_reloadBtn_001.png");
             auto refresh = CCMenuItemExt::createSpriteExtra(refreshIcon, [this](auto) { this->refresh(); });
             refresh->setID("emi-index-refresh");
-            if (refreshIcon) refreshIcon->setScale(1.06f);
-            refresh->setPosition({5.f, 12.f});
+            if (refreshIcon) refreshIcon->setScale(.58f);
+            refresh->setPosition({72.f, 27.f});
             refresh->setContentSize({30.f, 30.f});
             bottomLeft->addChild(refresh);
 
             auto settingsIcon = CCSprite::createWithSpriteFrameName("GJ_optionsBtn_001.png");
             auto settings = CCMenuItemExt::createSpriteExtra(settingsIcon, [](auto) { openSettingsPopup(Mod::get()); });
             settings->setID("emi-index-settings");
-            if (settingsIcon) settingsIcon->setScale(1.f);
-            settings->setPosition({25.f, 42.f});
-            settings->setContentSize({34.f, 34.f});
+            if (settingsIcon) settingsIcon->setScale(.58f);
+            settings->setPosition({28.f, 27.f});
+            settings->setContentSize({30.f, 30.f});
             bottomLeft->addChild(settings);
 
             // Tools uses the exact side-button config frame from GameSheet03.
             addButton(bottomRight, "emi-index-tools", "sideBtn_config_001.png",
-                {5.f, 12.f}, .43f, 1.6f, [] {
+                {275.f, 27.f}, .68f, 1.35f, [] {
                     auto popup = IndexToolsPopup::create();
                     if (popup) popup->show();
                 });
@@ -1766,24 +1636,24 @@ namespace emi {
             auto importItem = CCMenuItemExt::createSpriteExtra(importIcon, [](auto) { importBackupFromFile(); });
             importItem->setID("emi-index-import");
             if (importIcon) {
-                importIcon->setScale(1.128f); // 2.35x the former .48 scale
+                importIcon->setScale(.58f);
                 auto size = importIcon->getContentSize();
-                importItem->setContentSize({std::max(28.f, size.width * 1.128f), std::max(28.f, size.height * 1.128f)});
+                importItem->setContentSize({std::max(28.f, size.width * .58f), std::max(28.f, size.height * .58f)});
                 importIcon->setPosition({importItem->getContentSize().width / 2.f, importItem->getContentSize().height / 2.f});
             }
-            importItem->setPosition({-6.f, 42.f});
+            importItem->setPosition({315.f, 27.f});
             bottomRight->addChild(importItem);
 
             auto exportIcon = CCSprite::createWithSpriteFrameName("GJ_exportBtn_001.png");
             auto exportItem = CCMenuItemExt::createSpriteExtra(exportIcon, [](auto) { exportBackupToFile(); });
             exportItem->setID("emi-index-export");
             if (exportIcon) {
-                exportIcon->setScale(1.128f); // 2.35x the former .48 scale
+                exportIcon->setScale(.58f);
                 auto size = exportIcon->getContentSize();
-                exportItem->setContentSize({std::max(28.f, size.width * 1.128f), std::max(28.f, size.height * 1.128f)});
+                exportItem->setContentSize({std::max(28.f, size.width * .58f), std::max(28.f, size.height * .58f)});
                 exportIcon->setPosition({exportItem->getContentSize().width / 2.f, exportItem->getContentSize().height / 2.f});
             }
-            exportItem->setPosition({-6.f, -25.f});
+            exportItem->setPosition({355.f, 27.f});
             bottomRight->addChild(exportItem);
 
             auto addIcon = CCSprite::createWithSpriteFrameName("geode.loader/file-add.png");
@@ -1792,9 +1662,9 @@ namespace emi {
                 if (editor) editor->show();
             });
             add->setID("emi-index-add");
-            if (addIcon) addIcon->setScale(1.35f);
-            add->setContentSize({36.f, 36.f});
-            add->setPosition({57.f, 7.f});
+            if (addIcon) addIcon->setScale(.72f);
+            add->setContentSize({30.f, 30.f});
+            add->setPosition({395.f, 27.f});
             bottomRight->addChild(add);
 
             // Top-right group is anchored so its child sits at the requested
@@ -2017,9 +1887,6 @@ $on_mod(Loaded) {
         [](std::string_view, web::WebRequest& req) {
             std::string url = req.getUrl().data();
             if (url.find("emi-internal-check=1") != std::string::npos) {
-                return ListenerResult::Propagate;
-            }
-            if (url.size() >= 11 && url.compare(url.size() - 11, 11, "/favicon.ico") == 0) {
                 return ListenerResult::Propagate;
             }
             if (url.rfind("https://api.geode-sdk.org", 0) == 0) {
