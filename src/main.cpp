@@ -911,7 +911,8 @@ namespace emi {
                 if (editor) editor->show();
             });
             edit->setID(fmt::format("emi-index-edit-{}", i));
-            edit->setScale(.25f);
+            editIcon->setScale(.25f);
+            edit->m_scaleMultiplier = 1.28f;
             edit->setPosition({338.f, 13.f});
             controls->addChild(edit);
 
@@ -943,7 +944,8 @@ namespace emi {
                 );
             });
             remove->setID(fmt::format("emi-index-delete-{}", i));
-            remove->setScale(.48f);
+            deleteIcon->setScale(.48f);
+            remove->m_scaleMultiplier = 1.28f;
             remove->setPosition({365.f, 13.f});
             controls->addChild(remove);
 
@@ -988,10 +990,7 @@ namespace emi {
                     ButtonSprite::create("Save", "goldFont.fnt", "GJ_button_01.png", .6f),
                     [this](auto) { saveEdits(); }));
             } else {
-                footer->addChild(CCMenuItemExt::createSpriteExtra(
-                    CCSprite::createWithSpriteFrameName("GJ_closeBtn_001.png"),
-                    [this](auto) { onClose(nullptr); }));
-                // The index list has row-level Edit/Delete controls.
+                // The popup's built-in close control is the only close button.
                 // Add and refresh are separate native icon buttons below.
             }
             footer->updateLayout();
@@ -1015,6 +1014,7 @@ namespace emi {
                 // Keep the menu item at its base scale so the press animation can
                 // return cleanly; apply the visual size to the icon itself.
                 addIcon->setScale(1.35f);
+                add->m_scaleMultiplier = 1.32f;
                 addMenu->addChild(add);
                 m_mainLayer->addChild(addMenu);
 
@@ -1030,6 +1030,7 @@ namespace emi {
                 // Keep the menu item at its base scale so the press animation can
                 // return cleanly; apply the visual size to the icon itself.
                 refreshIcon->setScale(1.06f);
+                reload->m_scaleMultiplier = 1.32f;
                 refreshMenu->addChild(reload);
                 m_mainLayer->addChild(refreshMenu);
             }
@@ -1339,8 +1340,8 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
             CCSprite::createWithSpriteFrameName("GJ_optionsBtn_001.png"),
             [](auto) { emi::openManager(); });
         settings->setID("emi-indexes-entry");
-        settings->setScale(.45f);
-        settings->setPosition({78.f, 45.f});
+        settings->setScale(.32f);
+        settings->setPosition({95.f, 45.f});
         m_buttonMenu->addChild(settings);
 
         auto unv = CCMenuItemExt::createTogglerWithStandardSprites(.6f,
@@ -1350,6 +1351,10 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
             });
         unv->setID("emi-unverified-toggle");
         unv->toggle(emi::unverified);
+        // Keep the unchecked sprite behind the checked sprite so the two
+        // standard toggle states cannot visually cover one another.
+        if (unv->m_offButton) unv->m_offButton->setZOrder(-1);
+        if (unv->m_onButton) unv->m_onButton->setZOrder(1);
         unv->setPosition({20.f, 20.f});
         m_buttonMenu->addChild(unv);
 
