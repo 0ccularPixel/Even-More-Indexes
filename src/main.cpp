@@ -885,6 +885,35 @@ namespace emi {
         );
     }
 
+    static void addSourceFromClipboard() {
+        auto raw = trim(utils::clipboard::read());
+        auto apiURL = normalizeAPIBaseURL(raw);
+        if (apiURL.empty()) {
+            FLAlertLayer::create("Invalid Clipboard URL",
+                "Copy a plain HTTPS API origin such as https://index.example.com, then try again. Website paths and repository URLs are not accepted.",
+                "OK")->show();
+            return;
+        }
+        if (sourceAlreadyExists(apiURL)) {
+            FLAlertLayer::create("Already Added",
+                "That API origin is already in your index list.", "OK")->show();
+            return;
+        }
+        if (sources.size() >= MAX_SOURCES) {
+            FLAlertLayer::create("Index Limit",
+                "You can store up to 32 sources. Remove one before importing another.", "OK")->show();
+            return;
+        }
+        auto name = apiURL.substr(std::string("https://").size());
+        if (name.rfind("www.", 0) == 0) name.erase(0, 4);
+        if (name.size() > 64) name.resize(64);
+        sources.push_back({name, apiURL, false, -1});
+        save();
+        FLAlertLayer::create("Index Imported",
+            fmt::format("{} was added from your clipboard. You can rename it with Edit.", name),
+            "OK")->show();
+    }
+
     static void sortSourcesAlphabetically() {
         auto activeURL = selected >= 0 && selected < static_cast<int>(sources.size())
             ? sources[selected].apiURL : std::string{};
@@ -984,7 +1013,7 @@ namespace emi {
 
     class IndexToolsPopup : public Popup {
         bool init() {
-            if (!Popup::init(360.f, 320.f)) return false;
+            if (!Popup::init(360.f, 360.f)) return false;
             setTitle("Index Tools");
             size_t online = 0, partial = 0, offline = 0, invalid = 0, unchecked = 0;
             for (auto const& source : sources) {
@@ -1002,7 +1031,7 @@ namespace emi {
                 "bigFont.fnt");
             summary->setAlignment(kCCTextAlignmentCenter);
             summary->setScale(.38f);
-            summary->setPosition({180.f, 265.f});
+            summary->setPosition({180.f, 305.f});
             summary->setID("emi-tools-health-summary");
             m_mainLayer->addChild(summary);
 
@@ -1015,16 +1044,18 @@ namespace emi {
                 menu->addChild(item);
                 m_mainLayer->addChild(menu);
             };
-            addButton("Copy Diagnostics", 105.f, 218.f, [] { copyDiagnosticsReport(); });
-            addButton("Remove Unavailable", 255.f, 218.f, [] { removeUnavailableSources(); });
-            addButton("Add Example Index", 105.f, 174.f, [] {
+            addButton("Copy Diagnostics", 105.f, 260.f, [] { copyDiagnosticsReport(); });
+            addButton("Remove Unavailable", 255.f, 260.f, [] { removeUnavailableSources(); });
+            addButton("Import Clipboard URL", 105.f, 215.f, [] { addSourceFromClipboard(); });
+            addButton("Add Example Index", 255.f, 215.f, [] {
                 addPreset("EMI Example Index", "https://emi-index.0ccularpixel.workers.dev");
             });
-            addButton("Active Health", 255.f, 174.f, [] { showSelectedHealth(); });
-            addButton("Sort A-Z", 105.f, 130.f, [] { sortSourcesAlphabetically(); });
-            addButton("Pin Online", 255.f, 130.f, [] { pinOnlineSources(); });
-            addButton("Unpin All", 105.f, 86.f, [] { unpinAllSources(); });
-            addButton("Use Geode Official", 255.f, 86.f, [] { selectOfficialSource(); });
+            addButton("Active Health", 105.f, 170.f, [] { showSelectedHealth(); });
+            addButton("Open Active API", 255.f, 170.f, [] { openActiveAPI(); });
+            addButton("Sort A-Z", 105.f, 125.f, [] { sortSourcesAlphabetically(); });
+            addButton("Pin Online", 255.f, 125.f, [] { pinOnlineSources(); });
+            addButton("Unpin All", 105.f, 80.f, [] { unpinAllSources(); });
+            addButton("Use Geode Official", 255.f, 80.f, [] { selectOfficialSource(); });
             return true;
         }
     public:
