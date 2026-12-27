@@ -13,5 +13,27 @@
   "description": "Manage and switch between multiple custom Geode mod index sources from the native Search Filters menu.",
   "links": {
     "source": "https://github.com/0ccularPixel/Even-More-Indexes"
+  },
+  "settings": {
+    "check-index-health": {
+      "type": "bool",
+      "default": true,
+      "name": "Check Index Health",
+      "description": "Check each source when the index manager opens or refreshes. Disable to skip network checks."
+    },
+    "show-status-labels": {
+      "type": "bool",
+      "default": true,
+      "name": "Show Status Labels",
+      "description": "Show the text status beside each coloured connection indicator."
+    },
+    "health-check-timeout": {
+      "type": "int",
+      "default": 4,
+      "min": 2,
+      "max": 12,
+      "name": "Health Check Timeout",
+      "description": "Maximum time in seconds to wait for each index health request. Lower values fail faster on slow or offline servers."
+    }
   }
 }
