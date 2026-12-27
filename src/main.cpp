@@ -74,7 +74,7 @@ namespace emi {
         }
         if (sources.empty()) {
             sources.push_back({
-                "Geode Mods not on Geode",
+                "Open Geode Index",
                 "https://open-geode.ir",
                 true
             });
@@ -104,7 +104,7 @@ namespace emi {
         return std::string(prefix) + tail;
     }
 
-    static bool isAPIRepo(std::string const& url) {
+    static bool isAPIBaseURL(std::string const& url) {
         return !normalizeAPIBaseURL(url).empty();
     }
 
@@ -194,7 +194,7 @@ namespace emi {
             auto apiURL = normalizeAPIBaseURL(m_repo->getString());
             auto priorityText = trim(m_priority->getString());
             if (name.empty() || name.size() > 64 || apiURL.empty()) {
-                FLAlertLayer::create("Invalid Index", "Enter a display name (1–64 characters) and a valid API repository URL (https://github.com/owner/apiURL).", "OK")->show();
+                FLAlertLayer::create("Invalid Index", "Enter a display name (1–64 characters) and an HTTPS index API base URL, such as https://index.example.com.", "OK")->show();
                 return;
             }
             if (m_editIndex < 0 && sources.size() >= MAX_SOURCES) {
@@ -202,7 +202,7 @@ namespace emi {
                 return;
             }
             if (sourceAlreadyExists(apiURL, m_editIndex)) {
-                FLAlertLayer::create("Duplicate Index", "That API repository is already in your index list.", "OK")->show();
+                FLAlertLayer::create("Duplicate Index", "That API endpoint is already in your index list.", "OK")->show();
                 return;
             }
             int priority = static_cast<int>(sources.size()) + 1;
@@ -537,30 +537,24 @@ namespace emi {
     }
 
     static void applySelectedIndex(std::string& url) {
-        if (!enabled || selected < 0 || selected >= static_cast<int>(sources.size())) return;
         constexpr std::string_view geodeAPI = "https://api.geode-sdk.org";
-        auto const& endpoint = sources[selected].apiURL;
+        std::string endpoint = "https://open-geode.ir";
+        if (enabled && selected >= 0 && selected < static_cast<int>(sources.size())) {
+            endpoint = sources[selected].apiURL;
+        } else if (!Mod::get()->getSavedValue<bool>("alt-index-enabled", false)) {
+            return;
+        }
         if (url.rfind(geodeAPI, 0) == 0) {
             url.replace(0, geodeAPI.size(), endpoint);
         }
     }
 
     static void applyUnverified(web::WebRequest& req, std::string& url) {
-        constexpr auto altHost = "open-geode.ir";
         if (unverified && string::contains(url, "api.geode-sdk.org/v1/mods")) {
             if (url == "https://api.geode-sdk.org/v1/mods") req.param("status", "pending");
             url = string::replace(url, "latest", string::replace(latestVersion, "v", ""));
-            if (string::contains(url, "/logo")) {
-                auto parts = string::split(url, "/");
-                if (parts.size() >= 2) url = fmt::format("https://{}/mod.logo.php?id={}", altHost, parts[parts.size() - 2]);
-            }
         }
-        if (string::contains(url, "/mods/updates")) {
-            url = string::replace(url, "api.geode-sdk.org/v1/mods/updates",
-                std::string(altHost) + "/mod.updates.php");
-        }
-    }
-}
+    }}
 
 class ModPopup : public FLAlertLayer {};
 class FiltersPopup : public FLAlertLayer {};
