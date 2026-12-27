@@ -17,7 +17,7 @@ A multi-source index manager for Geode's native mod browser. Add compatible inde
 - Independently filter unverified mods.
 ## Install
 
-Download the platform-matching `.geode` artifact from [GitHub Actions](https://github.com/0ccularPixel/Even-More-Indexes/actions/workflows/build.yml), extract it, and install the package with Geode.
+Download the universal `.geode` package from [GitHub Actions](https://github.com/0ccularPixel/Even-More-Indexes/actions/workflows/build.yml), extract it, and install it with Geode.
 
 ## Use
 
