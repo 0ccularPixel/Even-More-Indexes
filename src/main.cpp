@@ -16,7 +16,7 @@ using namespace geode::prelude;
 namespace emi {
     struct IndexSource {
         std::string name;
-        std::string repo;
+        std::string apiURL;
         bool pinned = false;
     };
 
@@ -34,18 +34,18 @@ namespace emi {
         return value.substr(first, last - first + 1);
     }
 
-    static std::string normalizeGitHubRepo(std::string url);
+    static std::string normalizeAPIBaseURL(std::string url);
 
     static void save() {
         std::ostringstream out;
         for (auto const& source : sources) {
             auto name = source.name;
-            auto repo = source.repo;
+            auto apiURL = source.apiURL;
             std::replace(name.begin(), name.end(), '\t', ' ');
             std::replace(name.begin(), name.end(), '\n', ' ');
-            std::replace(repo.begin(), repo.end(), '\t', ' ');
-            std::replace(repo.begin(), repo.end(), '\n', ' ');
-            out << name << '\t' << repo << '\t' << (source.pinned ? "1" : "0") << '\n';
+            std::replace(apiURL.begin(), apiURL.end(), '\t', ' ');
+            std::replace(apiURL.begin(), apiURL.end(), '\n', ' ');
+            out << name << '\t' << apiURL << '\t' << (source.pinned ? "1" : "0") << '\n';
         }
         Mod::get()->setSavedValue("index-sources", out.str());
         Mod::get()->setSavedValue("selected-source", selected);
@@ -60,22 +60,22 @@ namespace emi {
         while (std::getline(in, line)) {
             if (sources.size() >= MAX_SOURCES) break;
             std::istringstream row(line);
-            std::string name, repo, pin;
-            if (!std::getline(row, name, '\t') || !std::getline(row, repo, '\t')) continue;
+            std::string name, apiURL, pin;
+            if (!std::getline(row, name, '\t') || !std::getline(row, apiURL, '\t')) continue;
             std::getline(row, pin);
             name = trim(name);
-            repo = normalizeGitHubRepo(repo);
-            auto key = repo;
+            apiURL = normalizeAPIBaseURL(apiURL);
+            auto key = apiURL;
             std::transform(key.begin(), key.end(), key.begin(),
                 [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-            if (!name.empty() && name.size() <= 64 && !repo.empty() && seenRepos.insert(key).second) {
-                sources.push_back({name, repo, pin == "1"});
+            if (!name.empty() && name.size() <= 64 && !apiURL.empty() && seenRepos.insert(key).second) {
+                sources.push_back({name, apiURL, pin == "1"});
             }
         }
         if (sources.empty()) {
             sources.push_back({
                 "Geode Mods not on Geode",
-                "https://github.com/AVtherix/Geode-Mods-Not-On-Geode",
+                "https://open-geode.ir",
                 true
             });
         }
@@ -89,41 +89,34 @@ namespace emi {
         }
     }
 
-    static std::string normalizeGitHubRepo(std::string url) {
+    static std::string normalizeAPIBaseURL(std::string url) {
         url = trim(std::move(url));
-        constexpr std::string_view prefix = "https://github.com/";
+        constexpr std::string_view prefix = "https://";
         if (url.rfind(prefix, 0) != 0) return {};
         auto tail = url.substr(prefix.size());
         while (!tail.empty() && tail.back() == '/') tail.pop_back();
-        if (tail.size() > 4 && tail.ends_with(".git")) tail.resize(tail.size() - 4);
-        auto slash = tail.find('/');
-        if (slash == std::string::npos || slash == 0 || slash + 1 >= tail.size()) return {};
-        if (tail.find('/', slash + 1) != std::string::npos) return {};
-        auto validPart = [](std::string const& part) {
-            if (part.empty() || part == "." || part == "..") return false;
-            return std::all_of(part.begin(), part.end(), [](unsigned char c) {
-                return std::isalnum(c) || c == '-' || c == '_' || c == '.';
-            });
-        };
-        auto owner = tail.substr(0, slash);
-        auto repo = tail.substr(slash + 1);
-        if (!validPart(owner) || !validPart(repo)) return {};
-        return std::string(prefix) + owner + "/" + repo;
+        if (tail.empty() || tail.find('/') != std::string::npos ||
+            tail.find('?') != std::string::npos || tail.find('#') != std::string::npos) return {};
+        auto validHost = std::all_of(tail.begin(), tail.end(), [](unsigned char c) {
+            return std::isalnum(c) || c == '-' || c == '_' || c == '.';
+        });
+        if (!validHost || tail.front() == '.' || tail.back() == '.') return {};
+        return std::string(prefix) + tail;
     }
 
-    static bool isGitHubRepo(std::string const& url) {
-        return !normalizeGitHubRepo(url).empty();
+    static bool isAPIRepo(std::string const& url) {
+        return !normalizeAPIBaseURL(url).empty();
     }
 
-    static bool sourceAlreadyExists(std::string const& repo, int except = -1) {
+    static bool sourceAlreadyExists(std::string const& apiURL, int except = -1) {
         auto lower = [](std::string value) {
             std::transform(value.begin(), value.end(), value.begin(),
                 [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
             return value;
         };
-        auto needle = lower(repo);
+        auto needle = lower(apiURL);
         for (size_t i = 0; i < sources.size(); ++i) {
-            if (static_cast<int>(i) != except && lower(sources[i].repo) == needle) return true;
+            if (static_cast<int>(i) != except && lower(sources[i].apiURL) == needle) return true;
         }
         return false;
     }
@@ -153,8 +146,8 @@ namespace emi {
             m_name->setPosition({center, 174.f});
             m_mainLayer->addChild(m_name);
 
-            m_repo = TextInput::create(270.f, "https://github.com/owner/repository");
-            m_repo->setLabel("Repo:");
+            m_repo = TextInput::create(270.f, "https://index.example.com");
+            m_repo->setLabel("API URL:");
             m_repo->setCommonFilter(CommonFilter::Text);
             m_repo->setMaxCharCount(256);
             m_repo->setPosition({center, 112.f});
@@ -168,7 +161,7 @@ namespace emi {
 
             if (editing) {
                 m_name->setString(sources[editIndex].name);
-                m_repo->setString(sources[editIndex].repo);
+                m_repo->setString(sources[editIndex].apiURL);
                 m_priority->setString(std::to_string(editIndex + 1));
             } else {
                 m_priority->setString(std::to_string(sources.size() + 1));
@@ -198,18 +191,18 @@ namespace emi {
 
         void saveSource() {
             auto name = trim(m_name->getString());
-            auto repo = normalizeGitHubRepo(m_repo->getString());
+            auto apiURL = normalizeAPIBaseURL(m_repo->getString());
             auto priorityText = trim(m_priority->getString());
-            if (name.empty() || name.size() > 64 || repo.empty()) {
-                FLAlertLayer::create("Invalid Index", "Enter a display name (1–64 characters) and a valid GitHub repository URL (https://github.com/owner/repo).", "OK")->show();
+            if (name.empty() || name.size() > 64 || apiURL.empty()) {
+                FLAlertLayer::create("Invalid Index", "Enter a display name (1–64 characters) and a valid API repository URL (https://github.com/owner/apiURL).", "OK")->show();
                 return;
             }
             if (m_editIndex < 0 && sources.size() >= MAX_SOURCES) {
                 FLAlertLayer::create("Index Limit", "You can store up to 32 index sources. Remove one before adding another.", "OK")->show();
                 return;
             }
-            if (sourceAlreadyExists(repo, m_editIndex)) {
-                FLAlertLayer::create("Duplicate Index", "That GitHub repository is already in your index list.", "OK")->show();
+            if (sourceAlreadyExists(apiURL, m_editIndex)) {
+                FLAlertLayer::create("Duplicate Index", "That API repository is already in your index list.", "OK")->show();
                 return;
             }
             int priority = static_cast<int>(sources.size()) + 1;
@@ -224,7 +217,7 @@ namespace emi {
 
             if (m_editIndex >= 0 && m_editIndex < static_cast<int>(sources.size())) {
                 sources[m_editIndex].name = name;
-                sources[m_editIndex].repo = repo;
+                sources[m_editIndex].apiURL = apiURL;
                 auto source = sources[m_editIndex];
                 sources.erase(sources.begin() + m_editIndex);
                 sources.insert(sources.begin() + (priority - 1), source);
@@ -232,7 +225,7 @@ namespace emi {
                 else if (selected > m_editIndex && selected < priority) --selected;
                 else if (selected < m_editIndex && selected >= priority - 1) ++selected;
             } else {
-                sources.insert(sources.begin() + (priority - 1), {name, repo, false});
+                sources.insert(sources.begin() + (priority - 1), {name, apiURL, false});
                 if (sources.size() == 1) selected = 0;
                 else if (selected >= priority - 1) ++selected;
             }
@@ -317,16 +310,16 @@ namespace emi {
                 name->setPosition({195.f, 48.f});
                 row->addChild(name);
 
-                auto repo = TextInput::create(365.f, "https://github.com/owner/repository");
-                repo->setLabel("Repo:");
-                repo->setMaxCharCount(256);
-                repo->setCommonFilter(CommonFilter::Text);
-                repo->setString(sources[i].repo);
-                repo->setPosition({195.f, 12.f});
-                row->addChild(repo);
+                auto apiURL = TextInput::create(365.f, "https://github.com/owner/repository");
+                apiURL->setLabel("Repo:");
+                apiURL->setMaxCharCount(256);
+                apiURL->setCommonFilter(CommonFilter::Text);
+                apiURL->setString(sources[i].apiURL);
+                apiURL->setPosition({195.f, 12.f});
+                row->addChild(apiURL);
 
                 m_names.push_back(name);
-                m_repos.push_back(repo);
+                m_repos.push_back(apiURL);
                 scroll->m_contentLayer->addChild(row);
             }
             scroll->m_contentLayer->updateLayout();
@@ -353,20 +346,20 @@ namespace emi {
             std::unordered_set<std::string> seen;
             for (size_t i = 0; i < updated.size(); ++i) {
                 auto name = trim(m_names[i]->getString());
-                auto repo = normalizeGitHubRepo(m_repos[i]->getString());
-                auto key = repo;
+                auto apiURL = normalizeAPIBaseURL(m_repos[i]->getString());
+                auto key = apiURL;
                 std::transform(key.begin(), key.end(), key.begin(),
                     [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-                if (name.empty() || name.size() > 64 || repo.empty()) {
-                    FLAlertLayer::create("Invalid Index", fmt::format("Index #{} needs a name and a valid GitHub repository URL.", i + 1), "OK")->show();
+                if (name.empty() || name.size() > 64 || apiURL.empty()) {
+                    FLAlertLayer::create("Invalid Index", fmt::format("Index #{} needs a name and a valid API repository URL.", i + 1), "OK")->show();
                     return;
                 }
                 if (!seen.insert(key).second) {
-                    FLAlertLayer::create("Duplicate Index", fmt::format("Index #{} uses a repository that is already listed.", i + 1), "OK")->show();
+                    FLAlertLayer::create("Duplicate Index", fmt::format("Index #{} uses an API endpoint that is already listed.", i + 1), "OK")->show();
                     return;
                 }
                 updated[i].name = name;
-                updated[i].repo = repo;
+                updated[i].apiURL = apiURL;
             }
             sources = std::move(updated);
             save();
@@ -379,7 +372,7 @@ namespace emi {
             if (m_names.size() != m_original.size() || m_repos.size() != m_original.size()) return true;
             for (size_t i = 0; i < m_original.size(); ++i) {
                 if (m_names[i]->getString() != m_original[i].name ||
-                    m_repos[i]->getString() != m_original[i].repo) return true;
+                    m_repos[i]->getString() != m_original[i].apiURL) return true;
             }
             return false;
         }
@@ -543,6 +536,15 @@ namespace emi {
         IndexManagerPopup::create()->show();
     }
 
+    static void applySelectedIndex(std::string& url) {
+        if (!enabled || selected < 0 || selected >= static_cast<int>(sources.size())) return;
+        constexpr std::string_view geodeAPI = "https://api.geode-sdk.org";
+        auto const& endpoint = sources[selected].apiURL;
+        if (url.rfind(geodeAPI, 0) == 0) {
+            url.replace(0, geodeAPI.size(), endpoint);
+        }
+    }
+
     static void applyUnverified(web::WebRequest& req, std::string& url) {
         constexpr auto altHost = "open-geode.ir";
         if (unverified && string::contains(url, "api.geode-sdk.org/v1/mods")) {
@@ -646,8 +648,8 @@ $on_mod(Loaded) {
             std::string url = req.getUrl().data();
             req.header("X-Upstream-Url", url);
             emi::applyUnverified(req, url);
-            // Custom GitHub catalog adaptation is not implemented yet. Never rewrite
-            // native API requests to arbitrary GitHub repository URLs.
+            // Custom API catalog adaptation is not implemented yet. Never rewrite
+            // native API requests to arbitrary API repository URLs.
             req.url(url);
             return ListenerResult::Propagate;
         },
