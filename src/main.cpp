@@ -649,8 +649,11 @@ namespace emi {
 
         for (size_t i = 0; i < sources.size(); ++i) {
             auto row = CCNode::create();
+            // The row's layout width is 346, so its centered position is
+            // x=173 inside the 380-wide viewport. Its controls retain the full
+            // 380-wide coordinate space so the rightmost action buttons stay put.
             row->setAnchorPoint({0.5f, 0.f});
-            row->setContentSize({380.f, 26.f});
+            row->setContentSize({346.f, 26.f});
             row->setPositionX(173.f);
             row->setID(fmt::format("emi-index-row-{}", i));
 
@@ -961,8 +964,11 @@ namespace emi {
                 m_mainLayer->removeChild(m_footer, true);
                 m_footer = nullptr;
             }
-            if (auto actions = m_mainLayer->getChildByID("emi-index-manager-actions")) {
-                m_mainLayer->removeChild(actions, true);
+            if (auto addMenu = m_mainLayer->getChildByID("emi-index-add-menu")) {
+                m_mainLayer->removeChild(addMenu, true);
+            }
+            if (auto refreshMenu = m_mainLayer->getChildByID("emi-index-refresh-menu")) {
+                m_mainLayer->removeChild(refreshMenu, true);
             }
             auto footer = CCMenu::create();
             footer->setID("emi-index-manager-footer");
@@ -987,12 +993,11 @@ namespace emi {
             m_footer = footer;
 
             if (!m_editMode) {
-                auto actions = CCMenu::create();
-                actions->setID("emi-index-manager-actions");
-                actions->setPosition({m_mainLayer->getContentWidth() - 48.f, 22.f});
-                actions->setLayout(RowLayout::create()->setGap(10.f));
-                // Original working loader-atlas lookup.
-                // Geode loader's Add Mod atlas frame from APISheet-uhd.plist.
+                // Keep Add at the bottom-right and Refresh at the bottom-left;
+                // they are independent buttons rather than a combined right-side group.
+                auto addMenu = CCMenu::create();
+                addMenu->setID("emi-index-add-menu");
+                addMenu->setPosition({m_mainLayer->getContentWidth() - 48.f, 22.f});
                 CCNode* addIcon = CCSprite::createWithSpriteFrameName("geode.loader/file-add.png");
                 auto add = CCMenuItemExt::createSpriteExtra(addIcon, [this](auto) {
                     auto editor = SourceEditorPopup::create(-1, [this] {
@@ -1002,8 +1007,12 @@ namespace emi {
                 });
                 add->setID("emi-index-add");
                 add->setScale(.65f);
-                actions->addChild(add);
+                addMenu->addChild(add);
+                m_mainLayer->addChild(addMenu);
 
+                auto refreshMenu = CCMenu::create();
+                refreshMenu->setID("emi-index-refresh-menu");
+                refreshMenu->setPosition({48.f, 22.f});
                 CCNode* refreshIcon = CCSprite::createWithSpriteFrameName("GJ_updateBtn_001.png");
                 if (!refreshIcon) refreshIcon = CCSprite::createWithSpriteFrameName("GJ_reloadBtn_001.png");
                 auto reload = CCMenuItemExt::createSpriteExtra(refreshIcon, [this](auto) {
@@ -1011,9 +1020,8 @@ namespace emi {
                 });
                 reload->setID("emi-index-refresh");
                 reload->setScale(.55f);
-                actions->addChild(reload);
-                actions->updateLayout();
-                m_mainLayer->addChild(actions);
+                refreshMenu->addChild(reload);
+                m_mainLayer->addChild(refreshMenu);
             }
         }
 
