@@ -10,8 +10,8 @@ Even More Indexes adds a multi-source index selector to Geode's native mod-brows
 - Keeps Even More Indexes and Alt. Index mutually exclusive, including repairing conflicting saved state on startup.
 - Keeps Unverified Mods independent.
 - Persists the source list, selected source, pin state, and filter toggles.
-- Adds GitHub repository sources with a display name and list priority.
-- Validates repository URLs, normalizes trailing slashes and `.git` suffixes, rejects duplicate repositories, and limits display names.
+- Adds API-compatible index endpoint sources with a display name and list priority.
+- Validates HTTPS API base URLs, normalizes trailing slashes and `.git` suffixes, rejects duplicate repositories, and limits display names.
 - Supports editing individual sources, changing priority, pinning, selecting, and moving sources up or down.
 - Includes a scrollable source manager and a bulk editor with separate Name and Repo fields for every source.
 - Warns before discarding unsaved changes in the bulk editor and Add dialog.
@@ -22,7 +22,7 @@ Even More Indexes adds a multi-source index selector to Geode's native mod-brows
 
 - Implement the requested bulk edit screen (two fields per source) and unsaved-changes confirmation.
 - Make long source lists navigable with a scrollable manager.
-- Implement source-format adapters. The native browser consumes Geode's v1 API schema; GitHub repository search and Releases are a different protocol. See [the adapter design](docs/INDEX_ADAPTERS.md).
+- Implement source-format adapters. The native browser consumes Geode's v1 API schema; API-compatible index endpoint search and Releases are a different protocol. See [the adapter design](docs/INDEX_ADAPTERS.md).
 - Preserve Geode's native mod detail, compatibility, download, and update flow when a source adapter is active.
 - Verify the filter-button placement across supported screen sizes and platforms.
 - Run a real Geode 6.2.0 CMake build and fix any SDK/compiler diagnostics.
