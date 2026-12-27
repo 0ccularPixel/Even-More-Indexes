@@ -7,7 +7,7 @@
 #include <Geode/utils/async.hpp>
 #include <Geode/utils/general.hpp>
 #include <Geode/modify/FLAlertLayer.hpp>
-#include <Geode/modify/ModsLayer.hpp>
+#include <Geode/modify/CCLayer.hpp>
 
 #include <algorithm>
 #include <chrono>
@@ -1554,9 +1554,10 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
     }
 };
 
-class $modify(EvenMoreIndexesModsLayerHook, ModsLayer) {
+class $modify(EvenMoreIndexesModsLayerHook, CCLayer) {
     void onEnter() {
-        ModsLayer::onEnter();
+        CCLayer::onEnter();
+        if (this->getID() != "ModsLayer") return;
         if (!Mod::get()->getSettingValue<bool>("quick-access-button")) return;
         auto menu = typeinfo_cast<CCMenu*>(this->querySelector("right-actions-menu"));
         auto reload = typeinfo_cast<CCMenuItem*>(this->querySelector("right-actions-menu > reload-button"));
