@@ -366,7 +366,8 @@ namespace emi {
 
     class IndexManagerLayer;
 
-    class BrowseIndexesLayer : public CCLayer {\n        CCNode* m_mainLayer = nullptr;
+    class BrowseIndexesLayer : public CCLayer {
+        CCNode* m_mainLayer = nullptr;
         std::function<void()> m_onReturn;
 
         struct FeaturedIndex {
@@ -565,7 +566,8 @@ namespace emi {
         }
     };
 
-    class IndexManagerLayer : public CCLayer {\n        CCNode* m_mainLayer = nullptr;
+    class IndexManagerLayer : public CCLayer {
+        CCNode* m_mainLayer = nullptr;
         ScrollLayer* m_list = nullptr;
         CCMenu* m_footer = nullptr;
 
