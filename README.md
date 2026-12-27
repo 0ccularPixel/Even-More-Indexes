@@ -22,6 +22,7 @@ Even More Indexes adds a multi-source index selector to Geode's native mod-brows
 - Implement source-format adapters. A GitHub repository URL is not automatically a Geode index API; the selected source must be translated into the response format expected by Geode's native mod browser.
 - Preserve Geode's native mod detail, compatibility, download, and update flow when a source adapter is active.
 - Verify the filter-button placement across supported screen sizes and platforms.
+- Run a real Geode 6.2.0 CMake build and fix any SDK/compiler diagnostics.
 - Compile and test against the Geode 6.2.0 SDK on Windows and Android.
 
 ## Important compatibility note
