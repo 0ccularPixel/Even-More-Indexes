@@ -707,8 +707,10 @@ namespace emi {
                         if (parsed.isOk()) {
                             auto payload = parsed.unwrap();
                             bool hasLoaderEnvelope = payload.isObject() &&
-                                payload.contains("data") && payload["data"].isArray() &&
-                                payload.contains("error") && payload["error"].isString();
+                                payload.contains("error") && payload["error"].isString() &&
+                                payload.contains("payload") && payload["payload"].isObject() &&
+                                payload["payload"].contains("data") &&
+                                payload["payload"]["data"].isArray();
                             if (hasLoaderEnvelope) {
                                 auto errorText = payload["error"].asString().unwrapOr("");
                                 if (errorText.empty()) {
