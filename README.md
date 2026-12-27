@@ -11,7 +11,9 @@ Even More Indexes adds a multi-source index selector to Geode's native mod-brows
 - Keeps Unverified Mods independent.
 - Persists the source list, selected source, pin state, and filter toggles.
 - Adds API-compatible index endpoint sources with a display name and list priority.
-- Validates HTTPS API base URLs, normalizes trailing slashes, rejects duplicate endpoints, and limits display names.
+- Validates HTTPS API base URLs, including hostname labels and optional ports; rejects credentials, paths, query strings, fragments, malformed ports, and duplicate endpoints.
+- Parses numeric priorities without C++ exceptions for Android/cross-platform compatibility.
+- Adds GitHub Actions build jobs for Windows x64 and Android arm64 using the Geode build action.
 - Supports editing individual sources, changing priority, pinning, selecting, and moving sources up or down.
 - Includes a scrollable source manager and a bulk editor with separate Name and API URL fields for every source.
 - Warns before discarding unsaved changes in the bulk editor and Add dialog.
@@ -23,12 +25,12 @@ Even More Indexes adds a multi-source index selector to Geode's native mod-brows
 - Verify source endpoint compatibility for list/search, mod details, versions, compatibility, logos, updates, and downloads. See [the API routing design](docs/INDEX_ADAPTERS.md).
 - Test the Open Geode Index special handling for unverified mods and update checks against the current server implementation.
 - Verify the filter-button placement across supported screen sizes and platforms.
-- Run a real Geode 6.2.0 CMake build and fix any SDK/compiler diagnostics.
-- Compile and test against the Geode 6.2.0 SDK on Windows and Android.
+- Review the first GitHub Actions build results and fix any SDK/compiler diagnostics.
+- Install the generated Windows and Android packages in real Geode 6.2.0 environments and test the complete browser/install flow.
 
 ## Important compatibility note
 
-Sources are HTTPS origins for servers that already implement the Geode-compatible API. Even More Indexes redirects Geode's native API requests to the selected origin, following Open Geode Index's request-interception approach. A GitHub repository URL is not a valid source.
+Sources are HTTPS origins for servers that already implement the Geode-compatible API. Even More Indexes redirects Geode's native API requests to the selected origin, following Open Geode Index's request-interception approach. A GitHub repository URL is not a valid source. The built-in Open Geode logo adapter is only applied when Open Geode Index is the active endpoint; custom endpoints retain their native logo routes.
 
 ## Build
 
