@@ -452,15 +452,12 @@ namespace emi {
 
             auto center = m_mainLayer->getContentWidth() / 2.f;
             auto list = ScrollLayer::create(CCRect(20.f, 55.f, 320.f, 170.f), true, true);
-            constexpr float rowHeight = 33.f;
-            auto contentHeight = std::max(170.f, static_cast<float>(sources.size()) * rowHeight);
-            list->m_contentLayer->setContentSize({320.f, contentHeight});
+            list->m_contentLayer->setLayout(ScrollLayer::createDefaultListLayout(7.f));
 
             for (size_t i = 0; i < sources.size(); ++i) {
                 auto row = CCNode::create();
                 row->setAnchorPoint({0.f, 0.f});
                 row->setContentSize({320.f, 26.f});
-                row->setPosition({0.f, contentHeight - (static_cast<float>(i) + 1.f) * rowHeight + 3.5f});
 
                 // Keep labels on a plain node and interactive items in their own menu.
                 // CCMenu recalculates its content bounds from menu items, which caused
@@ -510,7 +507,7 @@ namespace emi {
                 bool canMoveUp = i > 0;
                 auto upIcon = CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
                 if (upIcon) {
-                    upIcon->setRotation(-90.f);
+                    upIcon->setRotation(90.f);
                     if (!canMoveUp) {
                         upIcon->setColor({105, 105, 105});
                         upIcon->setOpacity(90);
@@ -534,7 +531,7 @@ namespace emi {
                 bool canMoveDown = i + 1 < sources.size();
                 auto downIcon = CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
                 if (downIcon) {
-                    downIcon->setRotation(90.f);
+                    downIcon->setRotation(-90.f);
                     if (!canMoveDown) {
                         downIcon->setColor({105, 105, 105});
                         downIcon->setOpacity(90);
@@ -677,10 +674,10 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
         m_buttonMenu->addChild(toggle);
 
         auto manager = CCMenuItemExt::createSpriteExtra(
-            ButtonSprite::create("Even More Indexes", "bigFont.fnt", "GJ_button_01.png", .45f),
+            ButtonSprite::create("Indexes", "bigFont.fnt", "GJ_button_01.png", .35f),
             [](auto) { emi::openManager(); });
-        manager->setScale(.75f);
-        manager->setPosition({105.f, 70.f});
+        manager->setScale(.55f);
+        manager->setPosition({78.f, 70.f});
         m_buttonMenu->addChild(manager);
 
         auto alt = CCMenuItemExt::createTogglerWithStandardSprites(.6f,
