@@ -100,7 +100,7 @@ namespace emi {
     }
 
     static void ensureOpenGeodeIndexSource() {
-        if (!Loader::get()->isModLoaded("lil2kki.open-geode-index-2.2091")) return;
+        if (!Loader::get()->isModInstalled("lil2kki.open-geode-index-2.2091")) return;
 
         auto selectedURL = selected >= 0 && selected < static_cast<int>(sources.size())
             ? sources[selected].apiURL : std::string{};
