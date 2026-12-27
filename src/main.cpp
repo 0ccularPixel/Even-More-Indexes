@@ -955,6 +955,15 @@ namespace emi {
         // content layer before the ScrollLayer is displayed. Without this,
         // children retain their default origin positions and escape the clip.
         list->m_contentLayer->updateLayout();
+        // Column layout recenters children in the 380-wide content layer.
+        // Reapply the requested row center after layout: 173, not 190.
+        for (size_t i = 0; i < sources.size(); ++i) {
+            if (auto row = list->m_contentLayer->getChildByID(
+                fmt::format("emi-index-row-{}", i)
+            )) {
+                row->setPositionX(173.f);
+            }
+        }
         m_mainLayer->addChild(list, 2);
         m_list = list;
         }
