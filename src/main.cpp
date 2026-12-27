@@ -577,15 +577,26 @@ namespace emi {
                     ccColor4F dotColor = ccc4f(0.9f, 0.18f, 0.18f, 1.f);
                     ccColor3B textColor = {225, 75, 75};
                     std::string state = "Offline";
-                    if (response.ok()) {
+                    if (response.code() == 0) {
+                        // No HTTP response: DNS, TLS, timeout, or connection failure.
+                    } else if (response.code() >= 500) {
+                        state = "Partial";
+                        dotColor = ccc4f(0.95f, 0.58f, 0.12f, 1.f);
+                        textColor = {245, 170, 65};
+                    } else if (!response.ok()) {
+                        state = "Invalid";
+                        dotColor = ccc4f(0.48f, 0.48f, 0.48f, 1.f);
+                        textColor = {155, 155, 155};
+                    } else {
                         auto parsed = matjson::parse(response.string().unwrapOr(""));
                         if (parsed.isOk()) {
                             auto payload = parsed.unwrap();
-                            if (payload.isObject() && payload.contains("data") &&
-                                payload["data"].isArray()) {
-                                bool hasError = payload.contains("error") && payload["error"].isString();
-                                auto errorText = hasError ? payload["error"].asString().unwrapOr("") : std::string{};
-                                if (hasError && errorText.empty()) {
+                            bool hasLoaderEnvelope = payload.isObject() &&
+                                payload.contains("data") && payload["data"].isArray() &&
+                                payload.contains("error") && payload["error"].isString();
+                            if (hasLoaderEnvelope) {
+                                auto errorText = payload["error"].asString().unwrapOr("");
+                                if (errorText.empty()) {
                                     state = "Online";
                                     dotColor = ccc4f(0.16f, 0.82f, 0.34f, 1.f);
                                     textColor = {65, 220, 105};
