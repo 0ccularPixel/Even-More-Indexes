@@ -600,6 +600,54 @@ namespace emi {
         );
     }
 
+    class IndexInfoPopup : public Popup {
+        bool init() {
+            if (!Popup::init(340.f, 235.f)) return false;
+            setTitle("Index Information");
+            auto center = m_mainLayer->getContentWidth() / 2.f;
+            auto addOption = [&](char const* label, float y, char const* title, char const* body) {
+                auto item = CCMenuItemExt::createSpriteExtra(
+                    ButtonSprite::create(label, "goldFont.fnt", "GJ_button_01.png", .62f),
+                    [title = std::string(title), body = std::string(body)](auto) {
+                        FLAlertLayer::create(title.c_str(), body.c_str(), "OK")->show();
+                    }
+                );
+                auto menu = CCMenu::create();
+                menu->setPosition({center, y});
+                menu->addChild(item);
+                m_mainLayer->addChild(menu);
+            };
+            addOption("Health Checks", 166.f, "Index Health",
+                "The health checker requests a small mod-list response from each index.\n\n"
+                "<cg>Online</c>: the API responded and has registered mods.\n"
+                "<co>Partial</c>: reachable, but empty or reporting an API error.\n"
+                "<cr>Offline</c>: no response before the timeout.\n"
+                "<c-AAAAAA>Invalid</c>: the response is not a compatible Geode API.\n"
+                "<c-AAAAAA>Paused</c>: health checks are disabled in mod settings.\n\n"
+                "Use Refresh to run the checks again. The timeout can be adjusted in Settings.");
+            addOption("Managing Indexes", 126.f, "Managing Indexes",
+                "Use the checkbox to choose the active index. Add creates a new API source; Edit changes its name or API URL; Delete removes it.\n\n"
+                "The active source is used when the Custom toggle is enabled in the Filters menu.");
+            addOption("Pins & Priority", 86.f, "Pins & Priority",
+                "Pinned indexes stay above unpinned indexes. Pinning moves a source into the pinned group; unpinning restores its previous unpinned position.\n\n"
+                "Use the arrow buttons to reorder indexes within their priority group.");
+            addOption("Compatibility", 46.f, "Index Compatibility",
+                "Indexes must expose a Geode-compatible API at their HTTPS origin. Enter the API base URL only, for example: https://index.example.com\n\n"
+                "A website URL, repository URL, or URL containing an API path is not a valid API base URL.");
+            return true;
+        }
+    public:
+        static IndexInfoPopup* create() {
+            auto ret = new IndexInfoPopup();
+            if (ret && ret->init()) {
+                ret->autorelease();
+                return ret;
+            }
+            delete ret;
+            return nullptr;
+        }
+    };
+
     class IndexManagerPopup : public Popup {
         ScrollLayer* m_list = nullptr;
         NineSlice* m_listBackground = nullptr;
@@ -928,6 +976,7 @@ namespace emi {
             edit->setID(fmt::format("emi-index-edit-{}", i));
             editIcon->setScale(.25f);
             edit->setContentSize({16.f, 16.f});
+            editIcon->setPosition({8.f, 8.f});
             edit->m_scaleMultiplier = 1.28f;
             edit->setPosition({338.f, 13.f});
             controls->addChild(edit);
@@ -962,6 +1011,7 @@ namespace emi {
             remove->setID(fmt::format("emi-index-delete-{}", i));
             deleteIcon->setScale(.48f);
             remove->setContentSize({16.f, 16.f});
+            deleteIcon->setPosition({8.f, 8.f});
             remove->m_scaleMultiplier = 1.28f;
             remove->setPosition({365.f, 13.f});
             controls->addChild(remove);
@@ -1059,36 +1109,28 @@ namespace emi {
 
                 auto settingsMenu = CCMenu::create();
                 settingsMenu->setID("emi-index-settings-menu");
-                settingsMenu->setPosition({34.f, 12.f});
+                settingsMenu->setPosition({22.f, 12.f});
                 auto settingsIcon = CCSprite::createWithSpriteFrameName("GJ_optionsBtn_001.png");
                 auto settings = CCMenuItemExt::createSpriteExtra(settingsIcon, [](auto) {
                     openSettingsPopup(Mod::get());
                 });
                 settings->setID("emi-index-settings");
-                settingsIcon->setScale(.85f);
+                settingsIcon->setScale(1.f);
                 settings->m_scaleMultiplier = 1.32f;
                 settingsMenu->addChild(settings);
                 m_mainLayer->addChild(settingsMenu);
 
                 auto infoMenu = CCMenu::create();
                 infoMenu->setID("emi-index-info-menu");
-                infoMenu->setPosition({370.f, 250.f});
+                infoMenu->setPosition({47.f, 24.f});
+                // Use the blue information glyph rather than the generic help icon.
                 auto infoIcon = CCSprite::createWithSpriteFrameName("GJ_infoBtn_001.png");
-                if (!infoIcon) infoIcon = CCSprite::createWithSpriteFrameName("GJ_helpBtn_001.png");
                 auto info = CCMenuItemExt::createSpriteExtra(infoIcon, [](auto) {
-                    FLAlertLayer::create(
-                        "Even More Indexes",
-                        "Manage multiple Geode-compatible mod indexes from one place.\n\n"
-                        "<cy>Online</c>: API responds and contains mods.\n"
-                        "<co>Partial</c>: reachable, but empty or reporting an error.\n"
-                        "<cr>Offline</c>: no response. <c-AAAAAA>Invalid</c>: incompatible API response.\n\n"
-                        "Pin sources to keep them at the top. Use the checkbox to select the active source. "
-                        "The Add, Refresh and Settings buttons are at the bottom.",
-                        "OK"
-                    )->show();
+                    auto popup = IndexInfoPopup::create();
+                    if (popup) popup->show();
                 });
                 info->setID("emi-index-info");
-                info->setScale(.65f);
+                info->setScale(.39f);
                 info->m_scaleMultiplier = 1.25f;
                 infoMenu->addChild(info);
                 m_mainLayer->addChild(infoMenu);
