@@ -662,9 +662,8 @@ namespace emi {
                 footer->addChild(CCMenuItemExt::createSpriteExtra(
                     ButtonSprite::create("Add", "goldFont.fnt", "GJ_button_01.png", .6f),
                     [this](auto) {
-                        auto editor = SourceEditorPopup::create(-1, [this] {
-                            rebuildList();
-                            buildFooter();
+                        auto editor = SourceEditorPopup::create(-1, [] {
+                            IndexManagerPopup::create()->show();
                         });
                         if (editor) {
                             onClose(nullptr);
@@ -772,7 +771,6 @@ namespace emi {
             if (!Popup::init(360.f, 280.f)) return false;
             setTitle("Even More Indexes");
 
-            auto center = m_mainLayer->getContentWidth() / 2.f;
             rebuildList();
 
             buildFooter();
