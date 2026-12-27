@@ -4,6 +4,7 @@
 #include <Geode/ui/TextInput.hpp>
 #include <Geode/ui/ScrollLayer.hpp>
 #include <Geode/utils/web.hpp>
+#include <Geode/utils/async.hpp>
 #include <Geode/modify/FLAlertLayer.hpp>
 
 #include <algorithm>
@@ -30,6 +31,7 @@ namespace emi {
     static int selected = 0;
     static bool enabled = false;
     static bool unverified = false;
+    static bool tutorialShown = false;
     static std::string latestVersion = "xd";
     static constexpr size_t MAX_SOURCES = 32;
 
@@ -57,6 +59,7 @@ namespace emi {
         Mod::get()->setSavedValue("selected-source", selected);
         Mod::get()->setSavedValue("even-more-enabled", enabled);
         Mod::get()->setSavedValue("unverified-enabled", unverified);
+        Mod::get()->setSavedValue("first-launch-tutorial-shown", tutorialShown);
     }
 
     static void ensureOpenGeodeIndexSource();
@@ -96,6 +99,7 @@ namespace emi {
         if (selected < 0 || selected >= static_cast<int>(sources.size())) selected = 0;
         enabled = Mod::get()->getSavedValue<bool>("even-more-enabled", false);
         unverified = Mod::get()->getSavedValue<bool>("unverified-enabled", false);
+        tutorialShown = Mod::get()->getSavedValue<bool>("first-launch-tutorial-shown", false);
         ensureOpenGeodeIndexSource();
     }
 
@@ -338,81 +342,188 @@ namespace emi {
 
     class BrowseIndexesPopup : public Popup {
         std::function<void()> m_onReturn;
+
+        struct FeaturedIndex {
+            char const* name;
+            char const* url;
+            char const* description;
+            char const* category;
+            char const* logoURL;
+        };
+
+        static void loadLogo(std::string url, CCNode* row, CCLabelBMFont* fallback) {
+            if (url.empty() || !row || !fallback) return;
+            Ref<CCNode> rowRef = row;
+            Ref<CCLabelBMFont> fallbackRef = fallback;
+            async::spawn(web::WebRequest().get(url),
+                [rowRef, fallbackRef](web::WebResponse response) {
+                    if (!response.ok() || !rowRef || !fallbackRef) return;
+                    auto const& bytes = response.data();
+                    if (bytes.empty()) return;
+                    auto image = new CCImage();
+                    if (!image->initWithImageData(bytes.data(), static_cast<int>(bytes.size()))) {
+                        image->release();
+                        return;
+                    }
+                    auto texture = new CCTexture2D();
+                    if (!texture->initWithImage(image)) {
+                        image->release();
+                        texture->release();
+                        return;
+                    }
+                    image->release();
+                    auto sprite = CCSprite::createWithTexture(texture);
+                    texture->release();
+                    if (!sprite || !rowRef) return;
+                    auto size = sprite->getContentSize();
+                    if (size.width <= 0.f || size.height <= 0.f) return;
+                    sprite->setScale(std::min(44.f / size.width, 44.f / size.height));
+                    sprite->setPosition({34.f, 43.f});
+                    rowRef->addChild(sprite, 3);
+                    rowRef->removeChild(fallbackRef, true);
+                });
+        }
+
         bool init(std::function<void()> onReturn) {
             m_onReturn = std::move(onReturn);
-            if (!Popup::init(360.f, 280.f)) return false;
+            if (!Popup::init(380.f, 330.f)) return false;
             setTitle("Browse Indexes");
-            auto list = ScrollLayer::create(CCSize{320.f, 190.f}, true, true);
-            list->setPosition({180.f, 139.f});
+
+            auto intro = CCLabelBMFont::create(
+                "Discover indexes and add them to your list", "bigFont.fnt");
+            intro->setScale(.38f);
+            intro->setOpacity(210);
+            intro->setPosition({190.f, 285.f});
+            m_mainLayer->addChild(intro);
+
+            auto section = CCLabelBMFont::create("FEATURED INDEXES", "goldFont.fnt");
+            section->setScale(.42f);
+            section->setAnchorPoint({0.f, .5f});
+            section->setPosition({20.f, 258.f});
+            m_mainLayer->addChild(section);
+
+            auto list = ScrollLayer::create(CCSize{344.f, 210.f}, true, true);
+            list->setPosition({190.f, 145.f});
             list->setID("emi-browse-scroll-frame");
             list->m_contentLayer->setPosition({0.f, 0.f});
             list->m_contentLayer->setID("emi-browse-scroll-content");
-            list->m_contentLayer->setLayout(ColumnLayout::create()->setGap(8.f)->setAxisReverse(true));
+            list->m_contentLayer->setLayout(ColumnLayout::create()->setGap(9.f)->setAxisReverse(true));
 
-            struct FeaturedIndex { char const* name; char const* url; char const* description; char const* mark; };
             static FeaturedIndex const featured[] = {
-                {"Open Geode Index", "https://open-geode.ir", "The Open Geode community index.", "OG"},
-                {"EMI Example Index", "https://emi-index.0ccularpixel.workers.dev", "A community test index featuring OccularPixel's mods.", "EMI"}
+                {
+                    "Open Geode Index",
+                    "https://open-geode.ir",
+                    "The community-maintained index for discovering Geode mods.",
+                    "COMMUNITY INDEX",
+                    "https://open-geode.ir/favicon.ico"
+                },
+                {
+                    "EMI Example Index",
+                    "https://emi-index.0ccularpixel.workers.dev",
+                    "A test index showcasing OccularPixel mods and API compatibility.",
+                    "TEST INDEX",
+                    ""
+                }
             };
+
             for (auto const& entry : featured) {
                 auto row = CCNode::create();
                 row->setAnchorPoint({0.f, 0.f});
-                row->setContentSize({320.f, 66.f});
-                auto icon = CCLabelBMFont::create(entry.mark, "goldFont.fnt");
-                icon->setScale(.62f);
-                icon->setPosition({25.f, 34.f});
-                row->addChild(icon);
+                row->setContentSize({344.f, 91.f});
+                row->setID(fmt::format("emi-browse-entry-{}", entry.name));
+
+                auto panel = CCLayerColor::create({24, 30, 48, 205}, 344.f, 91.f);
+                panel->setPosition({0.f, 0.f});
+                row->addChild(panel);
+
+                auto fallback = CCLabelBMFont::create("n/a", "bigFont.fnt");
+                fallback->setScale(.43f);
+                fallback->setOpacity(128);
+                fallback->setPosition({34.f, 45.f});
+                fallback->setID("emi-browse-logo-fallback");
+                row->addChild(fallback, 2);
+                loadLogo(entry.logoURL, row, fallback);
+
+                auto category = CCLabelBMFont::create(entry.category, "goldFont.fnt");
+                category->setScale(.31f);
+                category->setAnchorPoint({0.f, .5f});
+                category->setOpacity(205);
+                category->setPosition({70.f, 72.f});
+                row->addChild(category);
+
                 auto name = CCLabelBMFont::create(entry.name, "bigFont.fnt");
-                name->setScale(.43f);
+                name->setScale(.48f);
                 name->setAnchorPoint({0.f, .5f});
-                name->setPosition({52.f, 47.f});
+                name->setPosition({70.f, 55.f});
                 row->addChild(name);
-                auto description = CCLabelBMFont::create(entry.description, "bigFont.fnt");
-                description->setScale(.42f);
+
+                auto descriptionText = std::string(entry.description);
+                if (descriptionText.size() > 58) descriptionText = descriptionText.substr(0, 55) + "...";
+                auto description = CCLabelBMFont::create(descriptionText.c_str(), "bigFont.fnt");
+                description->setScale(.34f);
                 description->setAnchorPoint({0.f, .5f});
-                description->setPosition({52.f, 27.f});
+                description->setOpacity(215);
+                description->setPosition({70.f, 35.f});
                 row->addChild(description);
 
+                auto endpoint = CCLabelBMFont::create(entry.url, "chatFont.fnt");
+                endpoint->setScale(.28f);
+                endpoint->setAnchorPoint({0.f, .5f});
+                endpoint->setOpacity(145);
+                endpoint->setPosition({70.f, 16.f});
+                row->addChild(endpoint);
+
                 bool subscribed = sourceAlreadyExists(entry.url);
-                auto actionLabel = CCLabelBMFont::create(subscribed ? "Added" : "Subscribe", "goldFont.fnt");
-                actionLabel->setScale(.43f);
-                auto action = CCMenuItemExt::createSpriteExtra(actionLabel, [this, entry](auto) {
+                auto actionSprite = ButtonSprite::create(
+                    subscribed ? "Added" : "Subscribe",
+                    "goldFont.fnt", "GJ_button_01.png", .48f);
+                if (subscribed) actionSprite->setColor({170, 190, 170});
+                auto action = CCMenuItemExt::createSpriteExtra(actionSprite, [this, entry](auto) {
                     if (sourceAlreadyExists(entry.url)) {
-                        FLAlertLayer::create("Already Subscribed", "This index is already in your subscribed list.", "OK")->show();
+                        FLAlertLayer::create("Already Added",
+                            "This index is already in your Indexes list.", "OK")->show();
                         return;
                     }
                     if (sources.size() >= MAX_SOURCES) {
-                        FLAlertLayer::create("Index Limit", "You can subscribe to up to 32 indexes. Remove one before subscribing to another.", "OK")->show();
+                        FLAlertLayer::create("Index Limit",
+                            "You can add up to 32 indexes. Remove one before adding another.", "OK")->show();
                         return;
                     }
                     sources.push_back({entry.name, entry.url, false});
                     if (sources.size() == 1) selected = 0;
                     save();
-                    FLAlertLayer::create("Subscribed", fmt::format("{} has been added to your index list.", entry.name), "OK")->show();
                     auto returnToManager = m_onReturn;
                     onClose(nullptr);
                     if (returnToManager) returnToManager();
                 });
-                action->setPosition({267.f, 33.f});
+                action->setEnabled(!subscribed);
+                action->setScale(.68f);
+                action->setPosition({294.f, 45.f});
                 auto menu = CCMenu::create();
                 menu->setPosition({0.f, 0.f});
-                menu->setContentSize({320.f, 66.f});
+                menu->setContentSize({344.f, 91.f});
                 menu->addChild(action);
-                row->addChild(menu);
+                row->addChild(menu, 4);
                 list->m_contentLayer->addChild(row);
             }
+
             list->m_contentLayer->updateLayout();
             m_mainLayer->addChild(list);
 
             auto close = CCMenuItemExt::createSpriteExtra(
-                ButtonSprite::create("Close", "goldFont.fnt", "GJ_button_01.png", .6f),
-                [this](auto) { auto returnToManager = m_onReturn; onClose(nullptr); if (returnToManager) returnToManager(); });
+                ButtonSprite::create("Back", "goldFont.fnt", "GJ_button_01.png", .62f),
+                [this](auto) {
+                    auto returnToManager = m_onReturn;
+                    onClose(nullptr);
+                    if (returnToManager) returnToManager();
+                });
             auto footer = CCMenu::create();
-            footer->setPosition({180.f, 25.f});
+            footer->setPosition({190.f, 24.f});
             footer->addChild(close);
             m_mainLayer->addChild(footer);
             return true;
         }
+
     public:
         static BrowseIndexesPopup* create(std::function<void()> onReturn) {
             auto ret = new BrowseIndexesPopup();
@@ -600,14 +711,26 @@ namespace emi {
             m_mainLayer->addChild(footer);
             m_footer = footer;
 
-            auto add = CCMenuItemExt::createSpriteExtra(
-                ButtonSprite::create("+", "goldFont.fnt", "GJ_button_01.png", .55f),
-                [this](auto) {
+            auto addIcon = CCSprite::createWithSpriteFrameName("add-mod-button.png");
+            if (!addIcon) addIcon = CCSprite::createWithSpriteFrameName("geode.loader/add-mod-button.png");
+            CCMenuItemSpriteExtra* add = nullptr;
+            if (addIcon) {
+                addIcon->setScale(.72f);
+                add = CCMenuItemExt::createSpriteExtra(addIcon, [this](auto) {
                     auto popup = SourceEditorPopup::create(-1, [] { IndexManagerPopup::create()->show(); });
                     if (popup) { onClose(nullptr); popup->show(); }
                 });
+            } else {
+                add = CCMenuItemExt::createSpriteExtra(
+                    ButtonSprite::create("+", "goldFont.fnt", "GJ_button_01.png", .5f),
+                    [this](auto) {
+                        auto popup = SourceEditorPopup::create(-1, [] { IndexManagerPopup::create()->show(); });
+                        if (popup) { onClose(nullptr); popup->show(); }
+                    });
+                add->setScale(.72f);
+            }
             add->setID("emi-index-manual-add");
-            add->setPosition({322.f, 250.f});
+            add->setPosition({330.f, 254.f});
             auto corner = CCMenu::create();
             corner->setPosition({0.f, 0.f});
             corner->addChild(add);
@@ -616,7 +739,7 @@ namespace emi {
 
         bool init() {
             if (!Popup::init(360.f, 280.f)) return false;
-            setTitle("Subscribed Indexes");
+            setTitle("Indexes");
             rebuildList();
             buildFooter();
             return true;
@@ -733,11 +856,11 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
         m_buttonMenu->addChild(toggle);
 
         auto manager = CCMenuItemExt::createSpriteExtra(
-            ButtonSprite::create("Indexes", "bigFont.fnt", "GJ_button_01.png", .22f),
+            ButtonSprite::create("Indexes", "bigFont.fnt", "GJ_button_01.png", .58f),
             [](auto) { emi::openManager(); });
         manager->setID("emi-indexes-entry");
         manager->setPosition({53.f, 45.f});
-        manager->setScaleY(.15f);
+        manager->setScale(.58f);
         m_buttonMenu->addChild(manager);
 
         auto unv = CCMenuItemExt::createTogglerWithStandardSprites(.6f,
@@ -759,6 +882,40 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
         m_buttonMenu->addChild(unvLabel);
 
         emi::ensureOpenGeodeIndexSource();
+
+        // The Search Filters popup is opened from Geode's button. On first use,
+        // briefly point out the new Indexes control so users can find it.
+        if (!emi::tutorialShown) {
+            emi::tutorialShown = true;
+            emi::save();
+            auto marker = CCNode::create();
+            marker->setID("emi-first-launch-tutorial-marker");
+            auto pointer = CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
+            if (pointer) {
+                pointer->setRotation(225.f);
+                pointer->setScale(.55f);
+                pointer->setPosition({83.f, 61.f});
+                marker->addChild(pointer);
+            }
+            auto hint = CCLabelBMFont::create("Indexes is here!", "goldFont.fnt");
+            hint->setScale(.42f);
+            hint->setPosition({125.f, 64.f});
+            marker->addChild(hint);
+            marker->setOpacity(0);
+            m_buttonMenu->addChild(marker, 1000);
+            marker->runAction(CCSequence::create(
+                CCFadeIn::create(.25f),
+                CCDelayTime::create(5.f),
+                CCFadeOut::create(.5f),
+                nullptr
+            ));
+            createQuickPopup(
+                "Welcome to Even More Indexes",
+                "You can open the index manager from the Search Filters panel. The Indexes button is beside the main enable checkbox; the highlight will point it out.",
+                "Got it", nullptr
+            );
+        }
+
         if (Loader::get()->isModLoaded("lil2kki.open-geode-index-2.2091")) {
             auto menu = Ref(m_buttonMenu);
             auto removeLegacyControls = [menu] {
