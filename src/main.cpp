@@ -274,7 +274,7 @@ namespace emi {
         auto const& health = report->second;
         auto detail = health.detail.empty() ? "No additional transport error was reported." : health.detail;
         FLAlertLayer::create("Health Details",
-            fmt::format("{}\\n{}\\nStatus: {}\\nHTTP response: {}\\nResponse time: {} ms\\n\\n{}",
+            fmt::format("{}\n{}\nStatus: {}\nHTTP response: {}\nResponse time: {} ms\n\n{}",
                 source.name, source.apiURL, health.state,
                 health.httpCode == 0 ? "No response" : std::to_string(health.httpCode),
                 health.durationMs, detail),
