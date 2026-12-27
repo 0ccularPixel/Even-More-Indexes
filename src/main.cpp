@@ -885,9 +885,106 @@ namespace emi {
         );
     }
 
+    static void sortSourcesAlphabetically() {
+        auto activeURL = selected >= 0 && selected < static_cast<int>(sources.size())
+            ? sources[selected].apiURL : std::string{};
+        auto lower = [](std::string value) {
+            std::transform(value.begin(), value.end(), value.begin(),
+                [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+            return value;
+        };
+        std::stable_sort(sources.begin(), sources.end(),
+            [&](IndexSource const& a, IndexSource const& b) {
+                if (a.pinned != b.pinned) return a.pinned;
+                return lower(a.name) < lower(b.name);
+            });
+        auto active = std::find_if(sources.begin(), sources.end(),
+            [&](IndexSource const& item) { return item.apiURL == activeURL; });
+        selected = active == sources.end() ? 0
+            : static_cast<int>(std::distance(sources.begin(), active));
+        save();
+        FLAlertLayer::create("Indexes Sorted",
+            "Sources were sorted A-Z inside their pinned and unpinned groups. The active source was preserved.",
+            "OK")->show();
+    }
+
+    static void pinOnlineSources() {
+        auto activeURL = selected >= 0 && selected < static_cast<int>(sources.size())
+            ? sources[selected].apiURL : std::string{};
+        std::vector<IndexSource> pinned, newlyPinned, unpinned;
+        size_t count = 0;
+        for (size_t i = 0; i < sources.size(); ++i) {
+            auto source = sources[i];
+            if (source.pinned) {
+                pinned.push_back(std::move(source));
+                continue;
+            }
+            auto report = healthReports.find(source.apiURL);
+            if (report != healthReports.end() && report->second.state == "Online") {
+                source.pinned = true;
+                source.unpinnedPosition = static_cast<int>(i);
+                newlyPinned.push_back(std::move(source));
+                ++count;
+            } else {
+                unpinned.push_back(std::move(source));
+            }
+        }
+        if (count == 0) {
+            FLAlertLayer::create("No Online Sources",
+                "No currently unpinned source has a confirmed Online health result. Refresh the manager and try again.",
+                "OK")->show();
+            return;
+        }
+        sources.clear();
+        sources.insert(sources.end(), pinned.begin(), pinned.end());
+        sources.insert(sources.end(), newlyPinned.begin(), newlyPinned.end());
+        sources.insert(sources.end(), unpinned.begin(), unpinned.end());
+        auto active = std::find_if(sources.begin(), sources.end(),
+            [&](IndexSource const& item) { return item.apiURL == activeURL; });
+        selected = active == sources.end() ? 0
+            : static_cast<int>(std::distance(sources.begin(), active));
+        save();
+        FLAlertLayer::create("Online Sources Pinned",
+            fmt::format("Pinned {} online source(s). Existing pinned sources kept their priority.", count),
+            "OK")->show();
+    }
+
+    static void unpinAllSources() {
+        size_t count = 0;
+        for (auto& source : sources) {
+            if (source.pinned) ++count;
+            source.pinned = false;
+            source.unpinnedPosition = -1;
+        }
+        save();
+        FLAlertLayer::create("Pins Cleared",
+            fmt::format("Removed pin priority from {} source(s). Their current order was kept.", count),
+            "OK")->show();
+    }
+
+    static void selectOfficialSource() {
+        constexpr char const* officialURL = "https://api.geode-sdk.org";
+        auto found = std::find_if(sources.begin(), sources.end(),
+            [](IndexSource const& item) { return item.apiURL == officialURL; });
+        if (found == sources.end()) {
+            if (sources.size() >= MAX_SOURCES) {
+                FLAlertLayer::create("Index Limit",
+                    "There is no room to add Geode Official. Remove a source first.", "OK")->show();
+                return;
+            }
+            sources.insert(sources.begin(), {"Geode Official", officialURL, true, -1});
+            found = sources.begin();
+        }
+        selected = static_cast<int>(std::distance(sources.begin(), found));
+        enabled = true;
+        save();
+        FLAlertLayer::create("Geode Official Selected",
+            "Geode Official is now selected and Custom routing has been enabled.", "OK")->show();
+    }
+
     class IndexToolsPopup : public Popup {
         bool init() {
-            if (!Popup::init(360.f, 230.f)) return false;
+            if (!Popup::init(360.f, 320.f)) return false;
             setTitle("Index Tools");
             size_t online = 0, partial = 0, offline = 0, invalid = 0, unchecked = 0;
             for (auto const& source : sources) {
@@ -905,25 +1002,29 @@ namespace emi {
                 "bigFont.fnt");
             summary->setAlignment(kCCTextAlignmentCenter);
             summary->setScale(.38f);
-            summary->setPosition({180.f, 184.f});
+            summary->setPosition({180.f, 265.f});
             summary->setID("emi-tools-health-summary");
             m_mainLayer->addChild(summary);
 
-            auto addButton = [&](char const* label, float y, std::function<void()> callback) {
+            auto addButton = [&](char const* label, float x, float y, std::function<void()> callback) {
                 auto item = CCMenuItemExt::createSpriteExtra(
-                    ButtonSprite::create(label, "goldFont.fnt", "GJ_button_01.png", .55f),
+                    ButtonSprite::create(label, "goldFont.fnt", "GJ_button_01.png", .48f),
                     [callback = std::move(callback)](auto) { callback(); });
                 auto menu = CCMenu::create();
-                menu->setPosition({180.f, y});
+                menu->setPosition({x, y});
                 menu->addChild(item);
                 m_mainLayer->addChild(menu);
             };
-            addButton("Copy Diagnostics", 143.f, [] { copyDiagnosticsReport(); });
-            addButton("Remove Unavailable", 103.f, [] { removeUnavailableSources(); });
-            addButton("Add Example Index", 63.f, [] {
+            addButton("Copy Diagnostics", 105.f, 218.f, [] { copyDiagnosticsReport(); });
+            addButton("Remove Unavailable", 255.f, 218.f, [] { removeUnavailableSources(); });
+            addButton("Add Example Index", 105.f, 174.f, [] {
                 addPreset("EMI Example Index", "https://emi-index.0ccularpixel.workers.dev");
             });
-            addButton("Active Health Details", 23.f, [] { showSelectedHealth(); });
+            addButton("Active Health", 255.f, 174.f, [] { showSelectedHealth(); });
+            addButton("Sort A-Z", 105.f, 130.f, [] { sortSourcesAlphabetically(); });
+            addButton("Pin Online", 255.f, 130.f, [] { pinOnlineSources(); });
+            addButton("Unpin All", 105.f, 86.f, [] { unpinAllSources(); });
+            addButton("Use Geode Official", 255.f, 86.f, [] { selectOfficialSource(); });
             return true;
         }
     public:
