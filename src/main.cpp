@@ -102,7 +102,7 @@ namespace emi {
         auto validPart = [](std::string const& part) {
             if (part.empty() || part == "." || part == "..") return false;
             return std::all_of(part.begin(), part.end(), [](unsigned char c) {
-                return std::isalnum(c) || c == '-' || c == '_';
+                return std::isalnum(c) || c == '-' || c == '_' || c == '.';
             });
         };
         auto owner = tail.substr(0, slash);
