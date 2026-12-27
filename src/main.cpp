@@ -9,6 +9,7 @@
 #include <Geode/modify/FLAlertLayer.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <cctype>
 #include <functional>
 #include <cstdint>
@@ -17,6 +18,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_set>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -29,6 +31,15 @@ namespace emi {
         bool pinned = false;
         int unpinnedPosition = -1;
     };
+
+    struct HealthReport {
+        std::string state;
+        int httpCode = 0;
+        long long durationMs = 0;
+        std::string detail;
+    };
+
+    static std::unordered_map<std::string, HealthReport> healthReports;
 
     static std::vector<IndexSource> sources;
     static int selected = 0;
@@ -245,6 +256,29 @@ namespace emi {
             parsed.push_back({name, url, pin == "1", restorePosition});
         }
         return !parsed.empty();
+    }
+
+    static void showSelectedHealth() {
+        if (selected < 0 || selected >= static_cast<int>(sources.size())) {
+            FLAlertLayer::create("No Selected Index", "Select an index first.", "OK")->show();
+            return;
+        }
+        auto const& source = sources[selected];
+        auto report = healthReports.find(source.apiURL);
+        if (report == healthReports.end()) {
+            FLAlertLayer::create("No Health Report",
+                "No health result is available yet. Press Refresh in the index manager to check this source.",
+                "OK")->show();
+            return;
+        }
+        auto const& health = report->second;
+        auto detail = health.detail.empty() ? "No additional transport error was reported." : health.detail;
+        FLAlertLayer::create("Health Details",
+            fmt::format("{}\\n{}\\nStatus: {}\\nHTTP response: {}\\nResponse time: {} ms\\n\\n{}",
+                source.name, source.apiURL, health.state,
+                health.httpCode == 0 ? "No response" : std::to_string(health.httpCode),
+                health.durationMs, detail),
+            "OK")->show();
     }
 
     static void addPreset(std::string const& name, std::string const& url) {
@@ -832,6 +866,9 @@ namespace emi {
             presets->addChild(CCMenuItemExt::createSpriteExtra(
                 ButtonSprite::create("Add Open Geode", "goldFont.fnt", "GJ_button_01.png", .46f),
                 [](auto) { addPreset("Open Geode Index", "https://open-geode.ir"); }));
+            presets->addChild(CCMenuItemExt::createSpriteExtra(
+                ButtonSprite::create("Health Details", "goldFont.fnt", "GJ_button_01.png", .46f),
+                [](auto) { showSelectedHealth(); }));
             presets->updateLayout();
             m_mainLayer->addChild(presets);
             return true;
@@ -961,13 +998,15 @@ namespace emi {
             row->addChild(statusInner);
 
             auto statusURL = sources[i].apiURL + "/v1/mods?limit=1&emi-internal-check=1";
+            auto checkedURL = sources[i].apiURL;
+            auto requestStarted = std::chrono::steady_clock::now();
             Ref<CCLabelBMFont> statusLabelRef = statusLabel;
             Ref<CCDrawNode> statusInnerRef = statusInner;
             if (Mod::get()->getSettingValue<bool>("check-index-health")) async::spawn(
                 web::WebRequest().timeout(asp::Duration::fromSecs(
                     Mod::get()->getSettingValue<int>("health-check-timeout")
                 )).get(statusURL),
-                [statusLabelRef, statusInnerRef](web::WebResponse response) {
+                [statusLabelRef, statusInnerRef, checkedURL, requestStarted](web::WebResponse response) {
                     if (!statusLabelRef || !statusInnerRef) return;
                     auto statusLabel = statusLabelRef;
                     auto statusInner = statusInnerRef;
@@ -1059,9 +1098,18 @@ namespace emi {
                     statusLabel->setString(state.c_str());
                     statusLabel->setColor(textColor);
                     statusInner->drawDot({0.f, 0.f}, 2.4f, dotColor);
+                    auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+                        std::chrono::steady_clock::now() - requestStarted
+                    ).count();
+                    healthReports[checkedURL] = {
+                        state, response.code(), elapsed, std::string(response.errorMessage())
+                    };
                 }
             );
             else {
+                healthReports[checkedURL] = {
+                    "Paused", 0, 0, "Health checks are disabled in EMI settings."
+                };
                 statusLabel->setString("Paused");
                 statusLabel->setColor({155, 155, 155});
                 statusInner->clear();
