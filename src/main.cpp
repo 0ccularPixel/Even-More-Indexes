@@ -205,12 +205,14 @@ namespace emi {
 
             m_name = TextInput::create(270.f, "Display name");
             m_name->setLabel("Name:");
+            m_name->getCaptionLabel()->setFont("goldFont.fnt");
             m_name->setMaxCharCount(64);
             m_name->setPosition({center, 174.f});
             m_mainLayer->addChild(m_name);
 
             m_repo = TextInput::create(270.f, "https://index.example.com");
             m_repo->setLabel("API URL:");
+            m_repo->getCaptionLabel()->setFont("goldFont.fnt");
             m_repo->setCommonFilter(CommonFilter::Text);
             m_repo->setMaxCharCount(256);
             m_repo->setPosition({center, 112.f});
@@ -218,6 +220,7 @@ namespace emi {
 
             m_priority = TextInput::create(90.f, "1");
             m_priority->setLabel("Priority:");
+            m_priority->getCaptionLabel()->setFont("goldFont.fnt");
             m_priority->setCommonFilter(CommonFilter::Uint);
             m_priority->setPosition({center - 90.f, 50.f});
             m_mainLayer->addChild(m_priority);
@@ -376,6 +379,8 @@ namespace emi {
                 auto name = TextInput::create(365.f, "Display name");
                 name->setID(fmt::format("emi-edit-name-{}", i));
                 name->setLabel("Name:");
+                name->getCaptionLabel()->setFont("goldFont.fnt");
+                name->getCaptionLabel()->setFont("goldFont.fnt");
                 name->setMaxCharCount(64);
                 name->setString(sources[i].name);
                 name->setPosition({195.f, 48.f});
@@ -384,6 +389,7 @@ namespace emi {
                 auto apiURL = TextInput::create(365.f, "https://index.example.com");
                 apiURL->setID(fmt::format("emi-edit-api-{}", i));
                 apiURL->setLabel("API URL:");
+                apiURL->getCaptionLabel()->setFont("goldFont.fnt");
                 apiURL->setMaxCharCount(256);
                 apiURL->setCommonFilter(CommonFilter::Text);
                 apiURL->setString(sources[i].apiURL);
@@ -693,6 +699,7 @@ namespace emi {
             statusLabel->setScale(.30f);
             statusLabel->setAnchorPoint({0.f, .5f});
             statusLabel->setPosition({171.f, 13.f});
+            statusLabel->setVisible(Mod::get()->getSettingValue<bool>("show-status-labels"));
             statusLabel->setColor({235, 175, 65});
             row->addChild(statusLabel);
 
@@ -708,8 +715,10 @@ namespace emi {
             auto statusURL = sources[i].apiURL + "/v1/mods?limit=1&emi-internal-check=1";
             Ref<CCLabelBMFont> statusLabelRef = statusLabel;
             Ref<CCDrawNode> statusInnerRef = statusInner;
-            async::spawn(
-                web::WebRequest().timeout(asp::Duration::fromSecs(12)).get(statusURL),
+            if (Mod::get()->getSettingValue<bool>("check-index-health")) async::spawn(
+                web::WebRequest().timeout(asp::Duration::fromSecs(
+                    Mod::get()->getSettingValue<int>("health-check-timeout")
+                )).get(statusURL),
                 [statusLabelRef, statusInnerRef](web::WebResponse response) {
                     if (!statusLabelRef || !statusInnerRef) return;
                     auto statusLabel = statusLabelRef;
@@ -804,6 +813,12 @@ namespace emi {
                     statusInner->drawDot({0.f, 0.f}, 2.4f, dotColor);
                 }
             );
+            else {
+                statusLabel->setString("Paused");
+                statusLabel->setColor({155, 155, 155});
+                statusInner->clear();
+                statusInner->drawDot({0.f, 0.f}, 2.4f, ccc4f(0.48f, 0.48f, 0.48f, 1.f));
+            }
 
             auto pinIcon = CCSprite::createWithSpriteFrameName("geode.loader/pin.png");
             if (pinIcon) {
@@ -912,6 +927,7 @@ namespace emi {
             });
             edit->setID(fmt::format("emi-index-edit-{}", i));
             editIcon->setScale(.25f);
+            edit->setContentSize({16.f, 16.f});
             edit->m_scaleMultiplier = 1.28f;
             edit->setPosition({338.f, 13.f});
             controls->addChild(edit);
@@ -945,6 +961,7 @@ namespace emi {
             });
             remove->setID(fmt::format("emi-index-delete-{}", i));
             deleteIcon->setScale(.48f);
+            remove->setContentSize({16.f, 16.f});
             remove->m_scaleMultiplier = 1.28f;
             remove->setPosition({365.f, 13.f});
             controls->addChild(remove);
@@ -977,6 +994,12 @@ namespace emi {
             }
             if (auto refreshMenu = m_mainLayer->getChildByID("emi-index-refresh-menu")) {
                 m_mainLayer->removeChild(refreshMenu, true);
+            }
+            if (auto settingsMenu = m_mainLayer->getChildByID("emi-index-settings-menu")) {
+                m_mainLayer->removeChild(settingsMenu, true);
+            }
+            if (auto infoMenu = m_mainLayer->getChildByID("emi-index-info-menu")) {
+                m_mainLayer->removeChild(infoMenu, true);
             }
             auto footer = CCMenu::create();
             footer->setID("emi-index-manager-footer");
@@ -1033,6 +1056,42 @@ namespace emi {
                 reload->m_scaleMultiplier = 1.32f;
                 refreshMenu->addChild(reload);
                 m_mainLayer->addChild(refreshMenu);
+
+                auto settingsMenu = CCMenu::create();
+                settingsMenu->setID("emi-index-settings-menu");
+                settingsMenu->setPosition({34.f, 12.f});
+                auto settingsIcon = CCSprite::createWithSpriteFrameName("GJ_optionsBtn_001.png");
+                auto settings = CCMenuItemExt::createSpriteExtra(settingsIcon, [](auto) {
+                    openSettingsPopup(Mod::get());
+                });
+                settings->setID("emi-index-settings");
+                settingsIcon->setScale(.85f);
+                settings->m_scaleMultiplier = 1.32f;
+                settingsMenu->addChild(settings);
+                m_mainLayer->addChild(settingsMenu);
+
+                auto infoMenu = CCMenu::create();
+                infoMenu->setID("emi-index-info-menu");
+                infoMenu->setPosition({400.f, 250.f});
+                auto infoIcon = CCSprite::createWithSpriteFrameName("GJ_infoBtn_001.png");
+                if (!infoIcon) infoIcon = CCSprite::createWithSpriteFrameName("GJ_helpBtn_001.png");
+                auto info = CCMenuItemExt::createSpriteExtra(infoIcon, [](auto) {
+                    FLAlertLayer::create(
+                        "Even More Indexes",
+                        "Manage multiple Geode-compatible mod indexes from one place.\n\n"
+                        "<cy>Online</c>: API responds and contains mods.\n"
+                        "<co>Partial</c>: reachable, but empty or reporting an error.\n"
+                        "<cr>Offline</c>: no response. <c-AAAAAA>Invalid</c>: incompatible API response.\n\n"
+                        "Pin sources to keep them at the top. Use the checkbox to select the active source. "
+                        "The Add, Refresh and Settings buttons are at the bottom.",
+                        "OK"
+                    )->show();
+                });
+                info->setID("emi-index-info");
+                info->setScale(.65f);
+                info->m_scaleMultiplier = 1.25f;
+                infoMenu->addChild(info);
+                m_mainLayer->addChild(infoMenu);
             }
         }
 
@@ -1083,6 +1142,7 @@ namespace emi {
                 auto api = TextInput::create(230.f, "https://index.example.com");
                 api->setID(fmt::format("emi-index-api-{}", i));
                 api->setLabel("API URL:");
+                api->getCaptionLabel()->setFont("goldFont.fnt");
                 api->setMaxCharCount(256);
                 api->setCommonFilter(CommonFilter::Text);
                 api->setString(sources[i].apiURL);
@@ -1336,11 +1396,13 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
         customLabel->setPosition({32.f, 45.f});
         m_buttonMenu->addChild(customLabel);
 
+        auto settingsIcon = CCSprite::createWithSpriteFrameName("GJ_optionsBtn_001.png");
         auto settings = CCMenuItemExt::createSpriteExtra(
-            CCSprite::createWithSpriteFrameName("GJ_optionsBtn_001.png"),
-            [](auto) { emi::openManager(); });
+            settingsIcon,
+            [](auto) { openSettingsPopup(Mod::get()); });
         settings->setID("emi-indexes-entry");
-        settings->setScale(.32f);
+        settingsIcon->setScale(.32f);
+        settings->m_scaleMultiplier = 1.32f;
         settings->setPosition({95.f, 45.f});
         m_buttonMenu->addChild(settings);
 
