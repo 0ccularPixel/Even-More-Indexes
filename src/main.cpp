@@ -2,6 +2,7 @@
 #include <Geode/ui/GeodeUI.hpp>
 #include <Geode/ui/Popup.hpp>
 #include <Geode/ui/TextInput.hpp>
+#include <Geode/ui/ScrollLayer.hpp>
 #include <Geode/utils/web.hpp>
 #include <Geode/modify/FLAlertLayer.hpp>
 
@@ -289,9 +290,10 @@ namespace emi {
             if (auto close = createGeodeCloseButton()) setCloseButtonSpr(close, .8f);
 
             auto center = m_mainLayer->getContentWidth() / 2.f;
-            auto list = CCMenu::create();
-            list->setPosition({center, 148.f});
-            list->setLayout(ColumnLayout::create()->setGap(7.f)->setAxisReverse(true));
+            auto list = ScrollLayer::create(CCRect(20.f, 55.f, 320.f, 170.f), true, true);
+            list->m_contentLayer->setLayout(
+                ColumnLayout::create()->setGap(7.f)->setAxisReverse(true)
+            );
 
             for (size_t i = 0; i < sources.size(); ++i) {
                 auto row = CCMenu::create();
@@ -355,9 +357,9 @@ namespace emi {
                 down->setScale(.4f);
                 down->setPosition({305.f, 13.f});
                 row->addChild(down);
-                list->addChild(row);
+                list->m_contentLayer->addChild(row);
             }
-            list->updateLayout();
+            list->m_contentLayer->updateLayout();
             m_mainLayer->addChild(list);
 
             auto footer = CCMenu::create();
