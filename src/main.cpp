@@ -1051,7 +1051,9 @@ $on_mod(Loaded) {
     web::WebRequestInterceptEvent().listen(
         [](std::string_view, web::WebRequest& req) {
             std::string url = req.getUrl().data();
-            req.header("X-Upstream-Url", url);
+            if (url.rfind("https://api.geode-sdk.org", 0) == 0) {
+                req.header("X-Upstream-Url", url);
+            }
             emi::applySelectedIndex(url);
             emi::applyUnverified(req, url);
             req.url(url);
