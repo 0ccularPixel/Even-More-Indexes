@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cctype>
 #include <sstream>
+#include <unordered_set>
 
 using namespace geode::prelude;
 
@@ -23,6 +24,7 @@ namespace emi {
     static bool enabled = false;
     static bool unverified = false;
     static std::string latestVersion = "xd";
+    static constexpr size_t MAX_SOURCES = 32;
 
     static std::string trim(std::string value) {
         auto first = value.find_first_not_of(" \t\r\n");
@@ -51,14 +53,21 @@ namespace emi {
     static void load() {
         std::istringstream in(Mod::get()->getSavedValue<std::string>("index-sources", ""));
         std::string line;
+        std::unordered_set<std::string> seenRepos;
         while (std::getline(in, line)) {
+            if (sources.size() >= MAX_SOURCES) break;
             std::istringstream row(line);
             std::string name, repo, pin;
             if (!std::getline(row, name, '\t') || !std::getline(row, repo, '\t')) continue;
             std::getline(row, pin);
             name = trim(name);
-            repo = trim(repo);
-            if (!name.empty() && !repo.empty()) sources.push_back({name, repo, pin == "1"});
+            repo = normalizeGitHubRepo(repo);
+            auto key = repo;
+            std::transform(key.begin(), key.end(), key.begin(),
+                [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+            if (!name.empty() && name.size() <= 64 && !repo.empty() && seenRepos.insert(key).second) {
+                sources.push_back({name, repo, pin == "1"});
+            }
         }
         if (sources.empty()) {
             sources.push_back({
@@ -183,6 +192,10 @@ namespace emi {
             auto priorityText = trim(m_priority->getString());
             if (name.empty() || name.size() > 64 || repo.empty()) {
                 FLAlertLayer::create("Invalid Index", "Enter a display name (1–64 characters) and a valid GitHub repository URL (https://github.com/owner/repo).", "OK")->show();
+                return;
+            }
+            if (m_editIndex < 0 && sources.size() >= MAX_SOURCES) {
+                FLAlertLayer::create("Index Limit", "You can store up to 32 index sources. Remove one before adding another.", "OK")->show();
                 return;
             }
             if (sourceAlreadyExists(repo, m_editIndex)) {
@@ -393,7 +406,7 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
 
         auto toggle = CCMenuItemExt::createTogglerWithStandardSprites(.6f,
             [](CCMenuItemToggler* item) {
-                emi::enabled = !item->isOn();
+                emi::enabled = !emi::enabled;
                 if (emi::enabled) Mod::get()->setSavedValue("alt-index-enabled", false);
                 emi::save();
             });
@@ -410,7 +423,7 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
 
         auto alt = CCMenuItemExt::createTogglerWithStandardSprites(.6f,
             [](CCMenuItemToggler* item) {
-                bool state = !item->isOn();
+                bool state = !Mod::get()->getSavedValue<bool>("alt-index-enabled", false);
                 Mod::get()->setSavedValue("alt-index-enabled", state);
                 if (state) {
                     emi::enabled = false;
@@ -429,7 +442,7 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
 
         auto unv = CCMenuItemExt::createTogglerWithStandardSprites(.6f,
             [](CCMenuItemToggler* item) {
-                emi::unverified = !item->isOn();
+                emi::unverified = !emi::unverified;
                 emi::save();
             });
         unv->toggle(emi::unverified);
