@@ -482,7 +482,9 @@ namespace emi {
     class IndexManagerPopup;
 
     class BrowseIndexesPopup : public Popup {
-        bool init() {
+        std::function<void()> m_onReturn;
+        bool init(std::function<void()> onReturn) {
+            m_onReturn = std::move(onReturn);
             if (!Popup::init(360.f, 280.f)) return false;
             setTitle("Browse Indexes");
             auto list = ScrollLayer::create(CCSize{320.f, 190.f}, true, true);
@@ -533,6 +535,7 @@ namespace emi {
                     save();
                     FLAlertLayer::create("Subscribed", fmt::format("{} has been added to your index list.", entry.name), "OK")->show();
                     onClose(nullptr);
+                    if (m_onReturn) m_onReturn();
                 });
                 action->setPosition({267.f, 33.f});
                 auto menu = CCMenu::create();
@@ -547,7 +550,7 @@ namespace emi {
 
             auto close = CCMenuItemExt::createSpriteExtra(
                 ButtonSprite::create("Close", "goldFont.fnt", "GJ_button_01.png", .6f),
-                [this](auto) { onClose(nullptr); });
+                [this](auto) { onClose(nullptr); if (m_onReturn) m_onReturn(); });
             auto footer = CCMenu::create();
             footer->setPosition({180.f, 25.f});
             footer->addChild(close);
@@ -555,9 +558,9 @@ namespace emi {
             return true;
         }
     public:
-        static BrowseIndexesPopup* create() {
+        static BrowseIndexesPopup* create(std::function<void()> onReturn) {
             auto ret = new BrowseIndexesPopup();
-            if (ret && ret->init()) { ret->autorelease(); return ret; }
+            if (ret && ret->init(std::move(onReturn))) { ret->autorelease(); return ret; }
             delete ret;
             return nullptr;
         }
@@ -736,7 +739,7 @@ namespace emi {
                 [this](auto) { onClose(nullptr); }));
             footer->addChild(CCMenuItemExt::createSpriteExtra(
                 ButtonSprite::create("Browse", "goldFont.fnt", "GJ_button_01.png", .6f),
-                [this](auto) { onClose(nullptr); BrowseIndexesPopup::create()->show(); }));
+                [this](auto) { onClose(nullptr); BrowseIndexesPopup::create([] { IndexManagerPopup::create()->show(); })->show(); }));
             footer->updateLayout();
             m_mainLayer->addChild(footer);
             m_footer = footer;
