@@ -1162,153 +1162,65 @@ namespace emi {
     }
 
     class IndexToolsPopup : public Popup {
-        bool init() {
-            if (!Popup::init(360.f, 450.f)) return false;
-            setTitle("Index Tools");
-            size_t online = 0, partial = 0, offline = 0, invalid = 0, unchecked = 0;
-            for (auto const& source : sources) {
-                auto report = healthReports.find(source.apiURL);
-                if (report == healthReports.end()) ++unchecked;
-                else if (report->second.state == "Online") ++online;
-                else if (report->second.state == "Partial") ++partial;
-                else if (report->second.state == "Offline") ++offline;
-                else if (report->second.state == "Invalid") ++invalid;
-                else ++unchecked;
-            }
-            auto summary = CCLabelBMFont::create(
-                fmt::format("{} sources | {} online | {} partial\n{} offline | {} invalid | {} unchecked",
-                    sources.size(), online, partial, offline, invalid, unchecked).c_str(),
-                "bigFont.fnt");
-            summary->setAlignment(kCCTextAlignmentCenter);
-            summary->setScale(.38f);
-            summary->setPosition({180.f, 395.f});
-            summary->setID("emi-tools-health-summary");
-            m_mainLayer->addChild(summary);
-
+        CCNode* m_content = nullptr;
+        int m_tab = 0;
+        void buildTab() {
+            if (m_content) m_mainLayer->removeChild(m_content, true);
+            m_content = CCNode::create();
+            m_content->setID("emi-tools-content");
+            m_mainLayer->addChild(m_content);
             auto addButton = [&](char const* label, float x, float y, std::function<void()> callback) {
-                auto item = CCMenuItemExt::createSpriteExtra(
-                    ButtonSprite::create(label, "goldFont.fnt", "GJ_button_01.png", .48f),
-                    [callback = std::move(callback)](auto) { callback(); });
-                auto menu = CCMenu::create();
-                menu->setPosition({x, y});
-                menu->addChild(item);
-                m_mainLayer->addChild(menu);
+                auto item = CCMenuItemExt::createSpriteExtra(ButtonSprite::create(label, "goldFont.fnt", "GJ_button_01.png", .43f), [callback = std::move(callback)](auto) { callback(); });
+                auto menu = CCMenu::create(); menu->setPosition({x, y}); menu->addChild(item); m_content->addChild(menu);
             };
-            addButton("Copy Diagnostics", 105.f, 355.f, [] { copyDiagnosticsReport(); });
-            addButton("Remove Unavailable", 255.f, 355.f, [] { removeUnavailableSources(); });
-            addButton("Copy Selected Source", 105.f, 315.f, [] { copySelectedSource(); });
-            addButton("Import Clipboard URL", 255.f, 315.f, [] { addSourceFromClipboard(); });
-            addButton("Add Example Index", 105.f, 275.f, [] {
-                addPreset("EMI Example Index", "https://emi-index.0ccularpixel.workers.dev");
-            });
-            addButton("Add Open Geode", 255.f, 275.f, [] {
-                addPreset("Open Geode Index", "https://open-geode.ir");
-            });
-            addButton("Active Health", 105.f, 235.f, [] { showSelectedHealth(); });
-            addButton("Open Active API", 255.f, 235.f, [] { openActiveAPI(); });
-            addButton("Sort A-Z", 105.f, 195.f, [] { sortSourcesAlphabetically(); });
-            addButton("Sort by Health", 255.f, 195.f, [] { sortSourcesByHealth(); });
-            addButton("Pin Online", 105.f, 155.f, [] { pinOnlineSources(); });
-            addButton("Pin Selected", 255.f, 155.f, [] { pinSelectedSource(true); });
-            addButton("Unpin Selected", 105.f, 115.f, [] { pinSelectedSource(false); });
-            addButton("Move Selected Top", 255.f, 115.f, [] { moveSelectedToGroupTop(); });
-            addButton("Unpin All", 105.f, 75.f, [] { unpinAllSources(); });
-            addButton("Use Geode Official", 255.f, 75.f, [] { selectOfficialSource(); });
-            addButton("Enable Selected", 105.f, 35.f, [] { enableSelectedSource(); });
-            addButton("Disable Custom", 255.f, 35.f, [] { disableCustomRouting(); });
-            return true;
+            if (m_tab == 0) {
+                addButton("Copy Source", 105.f, 195.f, [] { copySelectedSource(); });
+                addButton("Import", 255.f, 195.f, [] { addSourceFromClipboard(); });
+                addButton("Export Backup", 105.f, 150.f, [] { exportBackup(); });
+                addButton("Restore Backup", 255.f, 150.f, [] { restoreBackup(); });
+                addButton("Open API", 105.f, 105.f, [] { openActiveAPI(); });
+                addButton("Copy URL", 255.f, 105.f, [] { copyActiveURL(); });
+            } else if (m_tab == 1) {
+                addButton("Sort A-Z", 105.f, 195.f, [] { sortSourcesAlphabetically(); });
+                addButton("Sort Health", 255.f, 195.f, [] { sortSourcesByHealth(); });
+                addButton("Pin Selected", 105.f, 150.f, [] { pinSelectedSource(true); });
+                addButton("Unpin Selected", 255.f, 150.f, [] { pinSelectedSource(false); });
+                addButton("Move to Top", 105.f, 105.f, [] { moveSelectedToGroupTop(); });
+                addButton("Clear Pins", 255.f, 105.f, [] { unpinAllSources(); });
+            } else {
+                addButton("Diagnostics", 105.f, 195.f, [] { copyDiagnosticsReport(); });
+                addButton("Health Details", 255.f, 195.f, [] { showSelectedHealth(); });
+                addButton("Remove Offline", 105.f, 150.f, [] { removeUnavailableSources(); });
+            }
+        }
+        bool init() {
+            if (!Popup::init(360.f, 285.f)) return false;
+            setTitle("Index Tools");
+            auto tabs = CCMenu::create(); tabs->setPosition({180.f, 238.f}); tabs->setLayout(RowLayout::create()->setGap(7.f));
+            auto addTab = [&](char const* label, int index) {
+                tabs->addChild(CCMenuItemExt::createSpriteExtra(ButtonSprite::create(label, "goldFont.fnt", "GJ_button_01.png", .48f), [this, index](auto) { m_tab = index; buildTab(); }));
+            };
+            addTab("Sharing", 0); addTab("Order", 1); addTab("Health", 2); tabs->updateLayout(); m_mainLayer->addChild(tabs);
+            buildTab(); return true;
         }
     public:
-        static IndexToolsPopup* create() {
-            auto ret = new IndexToolsPopup();
-            if (ret && ret->init()) {
-                ret->autorelease();
-                return ret;
-            }
-            delete ret;
-            return nullptr;
-        }
+        static IndexToolsPopup* create() { auto ret = new IndexToolsPopup(); if (ret && ret->init()) { ret->autorelease(); return ret; } delete ret; return nullptr; }
     };
 
     class IndexInfoPopup : public Popup {
         bool init() {
-            if (!Popup::init(360.f, 280.f)) return false;
-            setTitle("Index Information");
-            auto center = m_mainLayer->getContentWidth() / 2.f;
-            auto addOption = [&](char const* label, float y, char const* title, char const* body) {
-                auto item = CCMenuItemExt::createSpriteExtra(
-                    ButtonSprite::create(label, "goldFont.fnt", "GJ_button_01.png", .62f),
-                    [title = std::string(title), body = std::string(body)](auto) {
-                        FLAlertLayer::create(title.c_str(), body.c_str(), "OK")->show();
-                    }
-                );
-                auto menu = CCMenu::create();
-                menu->setPosition({center, y});
-                menu->addChild(item);
-                m_mainLayer->addChild(menu);
-            };
-            addOption("Health Checks", 196.f, "Index Health",
-                "The health checker requests a small mod-list response from each index.\n\n"
-                "<cg>Online</c>: the API responded and has registered mods.\n"
-                "<co>Partial</c>: reachable, but empty or reporting an API error.\n"
-                "<cr>Offline</c>: no response before the timeout.\n"
-                "<c-AAAAAA>Invalid</c>: the response is not a compatible Geode API.\n"
-                "<c-AAAAAA>Paused</c>: health checks are disabled in mod settings.\n\n"
-                "Use Refresh to run the checks again. The timeout can be adjusted in Settings.");
-            addOption("Managing Indexes", 156.f, "Managing Indexes",
-                "Use the checkbox to choose the active index. Add creates a new API source; Edit changes its name or API URL; Delete removes it.\n\n"
-                "The active source is used when the Custom toggle is enabled in the Filters menu.");
-            addOption("Pins & Priority", 116.f, "Pins & Priority",
-                "Pinned indexes stay above unpinned indexes. Pinning moves a source into the pinned group; unpinning restores its previous unpinned position.\n\n"
-                "Use the arrow buttons to reorder indexes within their priority group.");
-            addOption("Compatibility", 76.f, "Index Compatibility",
-                "Indexes must expose a Geode-compatible API at their HTTPS origin. Enter the API base URL only, for example: https://index.example.com\n\n"
-                "A website URL, repository URL, or URL containing an API path is not a valid API base URL.");
-
-            auto actions = CCMenu::create();
-            actions->setPosition({center, 42.f});
-            actions->setLayout(RowLayout::create()->setGap(5.f));
-            actions->addChild(CCMenuItemExt::createSpriteExtra(
-                ButtonSprite::create("Open API", "goldFont.fnt", "GJ_button_01.png", .44f),
-                [](auto) { openActiveAPI(); }));
-            actions->addChild(CCMenuItemExt::createSpriteExtra(
-                ButtonSprite::create("Copy URL", "goldFont.fnt", "GJ_button_01.png", .44f),
-                [](auto) { copyActiveURL(); }));
-            actions->addChild(CCMenuItemExt::createSpriteExtra(
-                ButtonSprite::create("Export", "goldFont.fnt", "GJ_button_01.png", .44f),
-                [](auto) { exportBackup(); }));
-            actions->addChild(CCMenuItemExt::createSpriteExtra(
-                ButtonSprite::create("Restore", "goldFont.fnt", "GJ_button_01.png", .44f),
-                [](auto) { restoreBackup(); }));
-            actions->updateLayout();
-            m_mainLayer->addChild(actions);
-
-            auto presets = CCMenu::create();
-            presets->setPosition({center, 15.f});
-            presets->setLayout(RowLayout::create()->setGap(8.f));
-            presets->addChild(CCMenuItemExt::createSpriteExtra(
-                ButtonSprite::create("Add Geode Official", "goldFont.fnt", "GJ_button_01.png", .46f),
-                [](auto) { addPreset("Geode Official", "https://api.geode-sdk.org"); }));
-            presets->addChild(CCMenuItemExt::createSpriteExtra(
-                ButtonSprite::create("Add Open Geode", "goldFont.fnt", "GJ_button_01.png", .46f),
-                [](auto) { addPreset("Open Geode Index", "https://open-geode.ir"); }));
-            presets->addChild(CCMenuItemExt::createSpriteExtra(
-                ButtonSprite::create("Health Details", "goldFont.fnt", "GJ_button_01.png", .46f),
-                [](auto) { showSelectedHealth(); }));
-            presets->updateLayout();
-            m_mainLayer->addChild(presets);
+            if (!Popup::init(330.f, 205.f)) return false;
+            setTitle("Index Info");
+            auto addLine = [&](char const* text, float y, ccColor3B color) { auto label = CCLabelBMFont::create(text, "bigFont.fnt"); label->setScale(.42f); label->setColor(color); label->setPosition({165.f, y}); m_mainLayer->addChild(label); };
+            addLine("Green: Online  |  Orange: Partial", 145.f, {105, 225, 125});
+            addLine("Red: Offline  |  Grey: Invalid / Paused", 115.f, {220, 220, 220});
+            addLine("Select a row to use that index.", 78.f, {210, 210, 210});
+            addLine("Pins stay above unpinned indexes.", 52.f, {210, 210, 210});
+            addLine("Enter an HTTPS API origin, not a website URL.", 26.f, {210, 210, 210});
             return true;
         }
     public:
-        static IndexInfoPopup* create() {
-            auto ret = new IndexInfoPopup();
-            if (ret && ret->init()) {
-                ret->autorelease();
-                return ret;
-            }
-            delete ret;
-            return nullptr;
-        }
+        static IndexInfoPopup* create() { auto ret = new IndexInfoPopup(); if (ret && ret->init()) { ret->autorelease(); return ret; } delete ret; return nullptr; }
     };
 
     class IndexManagerPopup : public Popup {
