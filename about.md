@@ -15,7 +15,7 @@ Even More Indexes lets you manage and switch between multiple Geode-compatible m
 - **Add** — add another index.
 - **Refresh** — reload the list and check each index's connection.
 - **Settings** — configure health checks, status labels and request timeout.
-- **Info** — view the connection-status legend, open/copy the active API URL, export/restore backups, and add built-in index presets.
+- **Info** — view the connection-status legend, inspect selected-index HTTP/latency diagnostics, open/copy the active API URL, export/restore backups, and add built-in index presets.
 - **Bulk Edit** — edit the names and API origins of multiple sources together.
 - **Edit** — change an index's name, API origin or priority.
 - **Delete** — remove an index after confirmation.
