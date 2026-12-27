@@ -13,14 +13,14 @@ Even More Indexes adds a multi-source index selector to Geode's native mod-brows
 - Adds API-compatible index endpoint sources with a display name and list priority.
 - Validates HTTPS API base URLs, including hostname labels and optional ports; rejects credentials, paths, query strings, fragments, malformed ports, and duplicate endpoints.
 - Parses numeric priorities without C++ exceptions for Android/cross-platform compatibility.
-- Adds GitHub Actions build jobs for Windows x64 and Android arm64 using the Geode build action.
+- Builds Windows x64, Android arm64, macOS, and iOS packages through GitHub Actions using the Geode build action.
 - Supports editing individual sources, changing priority, pinning, selecting, and moving sources up or down.
 - Includes a scrollable source manager and a bulk editor with separate Name and API URL fields for every source.
 - Warns before discarding unsaved changes in the bulk editor and Add dialog.
 - Caps the saved source list at 32 entries and sanitizes invalid/duplicate persisted endpoints on load.
 - Refreshes the manager after row actions without stacking duplicate manager popups.
 
-## Still required before release
+**Linux:** Geode's official mod build action currently does not expose a Linux target, so this project cannot produce a native Linux `.geode` build through the supported toolchain. Linux users may still run Geometry Dash through compatibility layers, but that is not the same as a supported Linux Geode target.\n\n## Still required before release
 
 - Verify source endpoint compatibility for list/search, mod details, versions, compatibility, logos, updates, and downloads. See [the API routing design](docs/INDEX_ADAPTERS.md).
 - Test the Open Geode Index special handling for unverified mods and update checks against the current server implementation.
@@ -38,7 +38,7 @@ Sources are HTTPS origins for servers that already implement the Geode-compatibl
 
 ## Install a CI build
 
-After a successful run of [Build Geode Mod](https://github.com/0ccularPixel/Even-More-Indexes/actions/workflows/build.yml), open the run's **Artifacts** section and download `Even-More-Indexes-Win64` for Windows or `Even-More-Indexes-Android64` for Android. Extract the ZIP and install the included `.geode` file with Geode.
+After a successful run of [Build Geode Mod](https://github.com/0ccularPixel/Even-More-Indexes/actions/workflows/build.yml), open the run's **Artifacts** section and download the matching `Even-More-Indexes-*` artifact for Windows (`Win64`), Android (`Android64`), macOS (`MacOS`), or iOS (`iOS`). Extract the ZIP and install the included `.geode` file with Geode.
 
 The installable `.geode` contains the compiled mod, its runtime metadata, and any packaged resources. It does not contain the GitHub repository's source code, documentation, or build configuration.
 
