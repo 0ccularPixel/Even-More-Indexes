@@ -119,7 +119,9 @@ namespace emi {
                 [&](IndexSource const& source) { return source.apiURL == selectedURL; });
             if (active != sources.end()) selected = static_cast<int>(std::distance(sources.begin(), active));
         }
-        Mod::get()->setSavedValue("alt-index-enabled", false);
+        if (auto ogi = Loader::get()->getLoadedMod("lil2kki.open-geode-index-2.2091")) {
+            ogi->setSavedValue("alt-index-enabled", false);
+        }
         save();
     }
 
@@ -959,7 +961,6 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
         auto toggle = CCMenuItemExt::createTogglerWithStandardSprites(.6f,
             [](CCMenuItemToggler* item) {
                 emi::enabled = !emi::enabled;
-                if (emi::enabled) Mod::get()->setSavedValue("alt-index-enabled", false);
                 emi::save();
             });
         toggle->setID("emi-indexes-enabled-toggle");
