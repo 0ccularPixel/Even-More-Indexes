@@ -596,6 +596,7 @@ namespace emi {
 
     class IndexManagerPopup : public Popup {
         ScrollLayer* m_list = nullptr;
+        NineSlice* m_listBackground = nullptr;
         CCMenu* m_footer = nullptr;
         bool m_editMode = false;
         std::vector<TextInput*> m_editNames;
@@ -610,8 +611,12 @@ namespace emi {
 
         void rebuildList() {
             if (m_list) {
-                m_mainLayer->removeChild(m_list);
+                m_mainLayer->removeChild(m_list, true);
                 m_list = nullptr;
+            }
+            if (m_listBackground) {
+                m_mainLayer->removeChild(m_listBackground, true);
+                m_listBackground = nullptr;
             }
         // ScrollLayer's CCRect overload treats the rectangle as the frame's
         // geometry, while the size overload creates a clean local clipping frame.
@@ -626,6 +631,7 @@ namespace emi {
             listBackground->setOpacity(245);
             listBackground->setID("emi-index-scroll-background");
             m_mainLayer->addChild(listBackground, 1);
+            m_listBackground = listBackground;
         }
         auto list = ScrollLayer::create(CCSize{380.f, 170.f}, true, true);
         list->setPosition({210.f, 149.f});
@@ -890,9 +896,8 @@ namespace emi {
             down->setPosition({307.f, 13.f});
             controls->addChild(down);
 
+            // GJ_editBtn_001.png is declared by the game sheet plist.
             CCNode* editIcon = CCSprite::createWithSpriteFrameName("GJ_editBtn_001.png");
-            if (!editIcon) editIcon = CCSprite::createWithSpriteFrameName("edit-button.png");
-            if (!editIcon) editIcon = CCSprite::createWithSpriteFrameName("GJ_button_01.png");
             auto edit = CCMenuItemExt::createSpriteExtra(editIcon, [this, i](auto) {
                 if (i >= sources.size()) return;
                 auto editor = SourceEditorPopup::create(static_cast<int>(i), [this] {
@@ -901,11 +906,12 @@ namespace emi {
                 if (editor) editor->show();
             });
             edit->setID(fmt::format("emi-index-edit-{}", i));
-            edit->setScale(.30f);
+            edit->setScale(.25f);
             edit->setPosition({338.f, 13.f});
             controls->addChild(edit);
 
-            CCNode* deleteIcon = CCSprite::createWithSpriteFrameName("delete-white.png");
+            // delete-white.png is a Geode APISheet resource.
+            CCNode* deleteIcon = CCSprite::createWithSpriteFrameName("delete-white.png"_spr);
             auto remove = CCMenuItemExt::createSpriteExtra(deleteIcon, [this, i](auto) {
                 if (i >= sources.size()) return;
                 createQuickPopup(
@@ -981,7 +987,8 @@ namespace emi {
                 actions->setID("emi-index-manager-actions");
                 actions->setPosition({m_mainLayer->getContentWidth() - 48.f, 22.f});
                 actions->setLayout(RowLayout::create()->setGap(10.f));
-                CCNode* addIcon = CCSprite::createWithSpriteFrameName("file-add.png");
+                // file-add.png is the Geode APISheet add-file/add-mod icon.
+                CCNode* addIcon = CCSprite::createWithSpriteFrameName("file-add.png"_spr);
                 auto add = CCMenuItemExt::createSpriteExtra(addIcon, [this](auto) {
                     auto editor = SourceEditorPopup::create(-1, [this] {
                         refresh();
@@ -992,9 +999,7 @@ namespace emi {
                 add->setScale(.65f);
                 actions->addChild(add);
 
-                CCNode* refreshIcon = CCSprite::createWithSpriteFrameName("GJ_updateBtn_001.png");
-                if (!refreshIcon) refreshIcon = CCSprite::createWithSpriteFrameName("GJ_reloadBtn_001.png");
-                if (!refreshIcon) refreshIcon = CCSprite::createWithSpriteFrameName("GJ_button_01.png");
+                CCNode* refreshIcon = CCSprite::createWithSpriteFrameName("reload.png"_spr);
                 auto reload = CCMenuItemExt::createSpriteExtra(refreshIcon, [this](auto) {
                     refresh();
                 });
@@ -1014,6 +1019,10 @@ namespace emi {
             if (m_list) {
                 m_mainLayer->removeChild(m_list, true);
                 m_list = nullptr;
+            }
+            if (m_listBackground) {
+                m_mainLayer->removeChild(m_listBackground, true);
+                m_listBackground = nullptr;
             }
             auto scroll = ScrollLayer::create(CCSize{320.f, 170.f}, true, true);
             scroll->setPosition({180.f, 149.f});
