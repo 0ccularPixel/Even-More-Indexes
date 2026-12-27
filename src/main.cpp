@@ -923,11 +923,7 @@ namespace emi {
             addButton("Add Example Index", 63.f, [] {
                 addPreset("EMI Example Index", "https://emi-index.0ccularpixel.workers.dev");
             });
-            addButton("Refresh Health", 23.f, [] {
-                FLAlertLayer::create("Refresh Health",
-                    "Close this panel and press the manager's Refresh button to re-check every source.",
-                    "OK")->show();
-            });
+            addButton("Active Health Details", 23.f, [] { showSelectedHealth(); });
             return true;
         }
     public:
