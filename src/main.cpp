@@ -89,6 +89,18 @@ namespace emi {
         }
     }
 
+    static bool parseDecimal(std::string_view input, unsigned long long maximum, unsigned long long& value) {
+        if (input.empty()) return false;
+        value = 0;
+        for (unsigned char c : input) {
+            if (!std::isdigit(c)) return false;
+            auto digit = static_cast<unsigned long long>(c - '0');
+            if (value > (maximum - digit) / 10) return false;
+            value = value * 10 + digit;
+        }
+        return true;
+    }
+
     static std::string normalizeAPIBaseURL(std::string url) {
         url = trim(std::move(url));
         constexpr std::string_view prefix = "https://";
@@ -114,12 +126,8 @@ namespace emi {
         }
         if (colon != std::string::npos) {
             auto port = tail.substr(colon + 1);
-            if (port.empty() || !std::all_of(port.begin(), port.end(),
-                [](unsigned char c) { return std::isdigit(c); })) return {};
-            try {
-                auto value = std::stoul(port);
-                if (value == 0 || value > 65535) return {};
-            } catch (...) { return {}; }
+            unsigned long long value = 0;
+            if (!parseDecimal(port, 65535, value) || value == 0) return {};
         }
         return std::string(prefix) + tail;
     }
@@ -223,11 +231,12 @@ namespace emi {
             }
             int priority = static_cast<int>(sources.size()) + 1;
             if (!priorityText.empty()) {
-                try { priority = std::stoi(priorityText); }
-                catch (...) {
-                    FLAlertLayer::create("Invalid Priority", "Priority must be a whole number.", "OK")->show();
+                unsigned long long parsedPriority = 0;
+                if (!parseDecimal(priorityText, 2147483647ULL, parsedPriority)) {
+                    FLAlertLayer::create("Invalid Priority", "Priority must be a non-negative whole number.", "OK")->show();
                     return;
                 }
+                priority = static_cast<int>(parsedPriority);
             }
             priority = std::clamp(priority, 1, static_cast<int>(sources.size()) + (m_editIndex < 0 ? 1 : 0));
 
