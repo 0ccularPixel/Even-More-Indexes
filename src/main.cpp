@@ -730,30 +730,34 @@ namespace emi {
                                     (root["error"].isString() &&
                                      root["error"].asString().unwrapOr("").empty()));
 
-                            auto const* modsValue = static_cast<matjson::Value const*>(nullptr);
-                            if (root.contains("payload") && root["payload"].isObject() &&
-                                root["payload"].contains("data") && root["payload"]["data"].isArray()) {
-                                modsValue = &root["payload"]["data"];
-                            } else if (root.contains("data") && root["data"].isArray()) {
-                                // Also accept compatible indexes which expose
-                                // the mod collection directly at the root.
-                                modsValue = &root["data"];
-                            }
-
-                            size_t registeredMods = 0;
-                            if (modsValue) {
-                                if (auto modArray = modsValue->asArray(); modArray.isOk()) {
+                            auto countRegisteredMods = [](auto const& mods) {
+                                size_t count = 0;
+                                if (auto modArray = mods.asArray(); modArray.isOk()) {
                                     for (auto const& mod : modArray.unwrap()) {
                                         if (mod.isObject() && mod.contains("id") &&
                                             mod["id"].isString() &&
                                             !mod["id"].asString().unwrapOr("").empty()) {
-                                            ++registeredMods;
+                                            ++count;
                                         }
                                     }
                                 }
+                                return count;
+                            };
+
+                            bool hasModsArray = false;
+                            size_t registeredMods = 0;
+                            if (root.contains("payload") && root["payload"].isObject() &&
+                                root["payload"].contains("data") && root["payload"]["data"].isArray()) {
+                                hasModsArray = true;
+                                registeredMods = countRegisteredMods(root["payload"]["data"]);
+                            } else if (root.contains("data") && root["data"].isArray()) {
+                                // Also accept compatible indexes which expose
+                                // the mod collection directly at the root.
+                                hasModsArray = true;
+                                registeredMods = countRegisteredMods(root["data"]);
                             }
 
-                            if (successfulResponse && modsValue) {
+                            if (successfulResponse && hasModsArray) {
                                 if (registeredMods > 0) {
                                     state = "Online";
                                     dotColor = ccc4f(0.16f, 0.82f, 0.34f, 1.f);
