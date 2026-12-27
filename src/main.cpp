@@ -989,7 +989,7 @@ namespace emi {
                     [this](auto) { saveEdits(); }));
             } else {
                 footer->addChild(CCMenuItemExt::createSpriteExtra(
-                    ButtonSprite::create("Close", "goldFont.fnt", "GJ_button_01.png", .6f),
+                    CCSprite::createWithSpriteFrameName("GJ_closeBtn_001.png"),
                     [this](auto) { onClose(nullptr); }));
                 // The index list has row-level Edit/Delete controls.
                 // Add and refresh are separate native icon buttons below.
@@ -1328,12 +1328,20 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
         toggle->setPosition({20.f, 45.f});
         m_buttonMenu->addChild(toggle);
 
-        auto manager = CCMenuItemExt::createSpriteExtra(
-            ButtonSprite::create("Indexes", "bigFont.fnt", "GJ_button_01.png", .22f),
+        auto customLabel = CCLabelBMFont::create("Custom", "bigFont.fnt");
+        customLabel->setID("emi-indexes-custom-label");
+        customLabel->setScale(.4f);
+        customLabel->setAnchorPoint({0.f, .5f});
+        customLabel->setPosition({32.f, 45.f});
+        m_buttonMenu->addChild(customLabel);
+
+        auto settings = CCMenuItemExt::createSpriteExtra(
+            CCSprite::createWithSpriteFrameName("GJ_optionsBtn_001.png"),
             [](auto) { emi::openManager(); });
-        manager->setID("emi-indexes-entry");
-        manager->setPosition({53.f, 45.f});
-        m_buttonMenu->addChild(manager);
+        settings->setID("emi-indexes-entry");
+        settings->setScale(.45f);
+        settings->setPosition({78.f, 45.f});
+        m_buttonMenu->addChild(settings);
 
         auto unv = CCMenuItemExt::createTogglerWithStandardSprites(.6f,
             [](CCMenuItemToggler* item) {
