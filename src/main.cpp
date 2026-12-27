@@ -4,6 +4,7 @@
 #include <Geode/ui/TextInput.hpp>
 #include <Geode/ui/ScrollLayer.hpp>
 #include <Geode/utils/web.hpp>
+#include <Geode/utils/async.hpp>
 #include <Geode/modify/FLAlertLayer.hpp>
 
 #include <algorithm>
@@ -501,8 +502,8 @@ namespace emi {
         // ScrollLayer's CCRect overload treats the rectangle as the frame's
         // geometry, while the size overload creates a clean local clipping frame.
         // Position that frame explicitly in the popup's coordinate space.
-        auto list = ScrollLayer::create(CCSize{320.f, 170.f}, true, true);
-        list->setPosition({180.f, 149.f});
+        auto list = ScrollLayer::create(CCSize{380.f, 170.f}, true, true);
+        list->setPosition({210.f, 149.f});
         list->setID("emi-index-scroll-frame");
         list->m_contentLayer->setPosition({0.f, 111.f});
         list->m_contentLayer->setID("emi-index-scroll-content");
@@ -511,7 +512,7 @@ namespace emi {
         for (size_t i = 0; i < sources.size(); ++i) {
             auto row = CCNode::create();
             row->setAnchorPoint({0.f, 0.f});
-            row->setContentSize({320.f, 26.f});
+            row->setContentSize({380.f, 26.f});
             row->setID(fmt::format("emi-index-row-{}", i));
 
             // Keep labels on a plain node and interactive items in their own menu.
@@ -520,7 +521,7 @@ namespace emi {
             auto controls = CCMenu::create();
             controls->setAnchorPoint({0.f, 0.f});
             controls->setPosition({0.f, 0.f});
-            controls->setContentSize({320.f, 26.f});
+            controls->setContentSize({380.f, 26.f});
             controls->setID(fmt::format("emi-index-row-controls-{}", i));
             row->addChild(controls);
 
@@ -531,19 +532,79 @@ namespace emi {
                 refresh();
                 });
             check->toggle(static_cast<int>(i) == selected);
-            check->setPosition({12.f, 13.f});
+            check->setPosition({253.f, 13.f});
             controls->addChild(check);
 
             auto displayName = sources[i].name;
-            if (displayName.size() > 30) displayName = displayName.substr(0, 27) + "...";
+            if (displayName.size() > 22) displayName = displayName.substr(0, 19) + "...";
             if (static_cast<int>(i) == selected) displayName = "> " + displayName;
             auto label = CCLabelBMFont::create(displayName.c_str(), "bigFont.fnt");
             label->setID(fmt::format("emi-index-name-{}", i));
             label->setScale(.38f);
             label->setAnchorPoint({0.f, .5f});
-            label->setPosition({29.f, 13.f});
+            label->setPosition({36.f, 13.f});
             if (static_cast<int>(i) == selected) label->setColor({160, 220, 255});
             row->addChild(label);
+
+            auto statusLabel = CCLabelBMFont::create("Checking", "bigFont.fnt");
+            statusLabel->setID(fmt::format("emi-index-status-{}", i));
+            statusLabel->setScale(.30f);
+            statusLabel->setAnchorPoint({0.f, .5f});
+            statusLabel->setPosition({171.f, 13.f});
+            statusLabel->setColor({235, 175, 65});
+            row->addChild(statusLabel);
+
+            auto statusOuter = CCDrawNode::create();
+            statusOuter->drawDot({0.f, 0.f}, 4.f, ccc4f(0.f, 0.f, 0.f, 1.f));
+            statusOuter->setPosition({160.f, 13.f});
+            row->addChild(statusOuter);
+            auto statusInner = CCDrawNode::create();
+            statusInner->drawDot({0.f, 0.f}, 2.4f, ccc4f(0.92f, 0.62f, 0.18f, 1.f));
+            statusInner->setPosition({160.f, 13.f});
+            row->addChild(statusInner);
+
+            auto statusURL = sources[i].apiURL + "/v1/mods?limit=1";
+            async::spawn(
+                web::WebRequest().timeout(std::chrono::seconds(12)).get(statusURL),
+                [statusLabel, statusInner](web::WebResponse response) {
+                    statusInner->clear();
+                    ccColor4B unused = {0, 0, 0, 0};
+                    ccColor4F dotColor = ccc4f(0.9f, 0.18f, 0.18f, 1.f);
+                    ccColor3B textColor = {225, 75, 75};
+                    std::string state = "Offline";
+                    if (response.ok()) {
+                        auto parsed = matjson::parse(response.string().unwrapOr(""));
+                        if (parsed.isOk()) {
+                            auto payload = parsed.unwrap();
+                            if (payload.isObject() && payload.contains("data") &&
+                                payload["data"].isArray()) {
+                                bool hasError = payload.contains("error") && payload["error"].isString();
+                                auto errorText = hasError ? payload["error"].asString().unwrapOr("") : std::string{};
+                                if (hasError && errorText.empty()) {
+                                    state = "Online";
+                                    dotColor = ccc4f(0.16f, 0.82f, 0.34f, 1.f);
+                                    textColor = {65, 220, 105};
+                                } else {
+                                    state = "Partial";
+                                    dotColor = ccc4f(0.95f, 0.58f, 0.12f, 1.f);
+                                    textColor = {245, 170, 65};
+                                }
+                            } else {
+                                state = "Invalid";
+                                dotColor = ccc4f(0.48f, 0.48f, 0.48f, 1.f);
+                                textColor = {155, 155, 155};
+                            }
+                        } else {
+                            state = "Invalid";
+                            dotColor = ccc4f(0.48f, 0.48f, 0.48f, 1.f);
+                            textColor = {155, 155, 155};
+                        }
+                    }
+                    statusLabel->setString(state.c_str());
+                    statusLabel->setColor(textColor);
+                    statusInner->drawDot({0.f, 0.f}, 2.4f, dotColor);
+                }
+            );
 
             auto pinIcon = CCSprite::createWithSpriteFrameName("geode.loader/pin.png");
             if (pinIcon) {
@@ -588,10 +649,10 @@ namespace emi {
                 });
             pin->setID(fmt::format("emi-index-pin-{}", i));
             pin->setScale(.5f);
-            pin->setPosition({250.f, 13.f});
+            pin->setPosition({231.f, 13.f});
             controls->addChild(pin);
 
-            bool canMoveUp = i > 0;
+            bool canMoveUp = i > 0 && !(sources[i].pinned && !sources[i - 1].pinned);
             auto upIcon = CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
             if (upIcon) {
                 upIcon->setRotation(90.f);
@@ -613,7 +674,7 @@ namespace emi {
             up->setID(fmt::format("emi-index-up-{}", i));
             up->setScale(.4f);
             up->setEnabled(canMoveUp);
-            up->setPosition({280.f, 13.f});
+            up->setPosition({282.f, 13.f});
             controls->addChild(up);
 
             bool canMoveDown = i + 1 < sources.size();
@@ -638,8 +699,56 @@ namespace emi {
             down->setID(fmt::format("emi-index-down-{}", i));
             down->setScale(.4f);
             down->setEnabled(canMoveDown);
-            down->setPosition({305.f, 13.f});
+            down->setPosition({307.f, 13.f});
             controls->addChild(down);
+
+            auto editIcon = CCSprite::createWithSpriteFrameName("GJ_editBtn_001.png");
+            if (!editIcon) editIcon = CCSprite::createWithSpriteFrameName("edit-button.png");
+            if (!editIcon) editIcon = CCLabelBMFont::create("E", "bigFont.fnt");
+            auto edit = CCMenuItemExt::createSpriteExtra(editIcon, [this, i](auto) {
+                if (i >= sources.size()) return;
+                auto editor = SourceEditorPopup::create(static_cast<int>(i), [this] {
+                    refresh();
+                });
+                if (editor) editor->show();
+            });
+            edit->setID(fmt::format("emi-index-edit-{}", i));
+            edit->setScale(.48f);
+            edit->setPosition({338.f, 13.f});
+            controls->addChild(edit);
+
+            auto deleteIcon = CCSprite::createWithSpriteFrameName("delete-button.png");
+            if (!deleteIcon) deleteIcon = CCSprite::createWithSpriteFrameName("delete-button");
+            if (!deleteIcon) deleteIcon = CCLabelBMFont::create("X", "bigFont.fnt");
+            auto remove = CCMenuItemExt::createSpriteExtra(deleteIcon, [this, i](auto) {
+                if (i >= sources.size()) return;
+                createQuickPopup(
+                    "Delete Index",
+                    fmt::format("Are you sure you want to delete {} from your index list?", sources[i].name),
+                    "Cancel", "Delete",
+                    [this, i](FLAlertLayer*, bool confirmed) {
+                        if (!confirmed || i >= sources.size()) return;
+                        auto activeURL = selected >= 0 && selected < static_cast<int>(sources.size())
+                            ? sources[selected].apiURL : std::string{};
+                        sources.erase(sources.begin() + static_cast<int>(i));
+                        if (sources.empty()) selected = 0;
+                        else {
+                            auto active = std::find_if(sources.begin(), sources.end(),
+                                [&](IndexSource const& item) { return item.apiURL == activeURL; });
+                            selected = active == sources.end()
+                                ? std::min(static_cast<int>(i), static_cast<int>(sources.size()) - 1)
+                                : static_cast<int>(std::distance(sources.begin(), active));
+                        }
+                        save();
+                        refresh();
+                    }
+                );
+            });
+            remove->setID(fmt::format("emi-index-delete-{}", i));
+            remove->setScale(.48f);
+            remove->setPosition({365.f, 13.f});
+            controls->addChild(remove);
+
             list->m_contentLayer->addChild(row);
         }
 
@@ -656,6 +765,9 @@ namespace emi {
                 m_mainLayer->removeChild(m_footer, true);
                 m_footer = nullptr;
             }
+            if (auto actions = m_mainLayer->getChildByID("emi-index-manager-actions")) {
+                m_mainLayer->removeChild(actions, true);
+            }
             auto footer = CCMenu::create();
             footer->setID("emi-index-manager-footer");
             footer->setPosition({m_mainLayer->getContentWidth() / 2.f, 22.f});
@@ -671,24 +783,43 @@ namespace emi {
                 footer->addChild(CCMenuItemExt::createSpriteExtra(
                     ButtonSprite::create("Close", "goldFont.fnt", "GJ_button_01.png", .6f),
                     [this](auto) { onClose(nullptr); }));
-                footer->addChild(CCMenuItemExt::createSpriteExtra(
-                    ButtonSprite::create("Edit", "goldFont.fnt", "GJ_button_01.png", .6f),
-                    [this](auto) { beginEdit(); }));
-                footer->addChild(CCMenuItemExt::createSpriteExtra(
-                    ButtonSprite::create("Add", "goldFont.fnt", "GJ_button_01.png", .6f),
-                    [this](auto) {
-                        auto editor = SourceEditorPopup::create(-1, [] {
-                            IndexManagerPopup::create()->show();
-                        });
-                        if (editor) {
-                            onClose(nullptr);
-                            editor->show();
-                        }
-                    }));
+                // The index list has row-level Edit/Delete controls.
+                // Add and refresh are separate native icon buttons below.
             }
             footer->updateLayout();
             m_mainLayer->addChild(footer);
             m_footer = footer;
+
+            if (!m_editMode) {
+                auto actions = CCMenu::create();
+                actions->setID("emi-index-manager-actions");
+                actions->setPosition({m_mainLayer->getContentWidth() - 38.f, 22.f});
+                actions->setLayout(RowLayout::create()->setGap(10.f));
+                auto addIcon = CCSprite::createWithSpriteFrameName("add-mod-button.png");
+                if (!addIcon) addIcon = CCSprite::createWithSpriteFrameName("add-mod-button");
+                if (!addIcon) addIcon = CCLabelBMFont::create("+", "bigFont.fnt");
+                auto add = CCMenuItemExt::createSpriteExtra(addIcon, [this](auto) {
+                    auto editor = SourceEditorPopup::create(-1, [this] {
+                        refresh();
+                    });
+                    if (editor) editor->show();
+                });
+                add->setID("emi-index-add");
+                add->setScale(.65f);
+                actions->addChild(add);
+
+                auto refreshIcon = CCSprite::createWithSpriteFrameName("GJ_updateBtn_001.png");
+                if (!refreshIcon) refreshIcon = CCSprite::createWithSpriteFrameName("GJ_reloadBtn_001.png");
+                if (!refreshIcon) refreshIcon = CCLabelBMFont::create("R", "bigFont.fnt");
+                auto reload = CCMenuItemExt::createSpriteExtra(refreshIcon, [this](auto) {
+                    refresh();
+                });
+                reload->setID("emi-index-refresh");
+                reload->setScale(.55f);
+                actions->addChild(reload);
+                actions->updateLayout();
+                m_mainLayer->addChild(actions);
+            }
         }
 
         void beginEdit(bool takeSnapshot = true) {
@@ -857,7 +988,7 @@ namespace emi {
         }
 
         bool init() {
-            if (!Popup::init(360.f, 280.f)) return false;
+            if (!Popup::init(420.f, 280.f)) return false;
             setTitle("Even More Indexes");
 
             rebuildList();
