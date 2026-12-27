@@ -184,7 +184,7 @@ namespace emi {
         return false;
     }
 
-    class SourceEditorPopup : public Popup {
+    class SourceEditorPopup : public GeodePopup {
         TextInput* m_name = nullptr;
         TextInput* m_repo = nullptr;
         TextInput* m_priority = nullptr;
@@ -196,7 +196,7 @@ namespace emi {
         bool m_allowClose = false;
 
         bool init(int editIndex, std::function<void()> onSaved) {
-            if (!Popup::init(330.f, 250.f)) return false;
+            if (!GeodePopup::init(350.f, 260.f)) return false;
             m_editIndex = editIndex;
             m_onSaved = std::move(onSaved);
             bool editing = editIndex >= 0 && editIndex < static_cast<int>(sources.size());
@@ -238,11 +238,11 @@ namespace emi {
             menu->setLayout(RowLayout::create()->setGap(8.f));
 
             auto cancel = CCMenuItemExt::createSpriteExtra(
-                ButtonSprite::create("Cancel", "goldFont.fnt", "GJ_button_01.png", .55f),
+                createGeodeButton("Cancel", false, GeodeButtonSprite::Default),
                 [this](auto) { onClose(nullptr); }
             );
             auto saveBtn = CCMenuItemExt::createSpriteExtra(
-                ButtonSprite::create("Save", "goldFont.fnt", "GJ_button_01.png", .55f),
+                createGeodeButton("Save", true, GeodeButtonSprite::Install),
                 [this](auto) { this->saveSource(); }
             );
             menu->addChild(cancel);
