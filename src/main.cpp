@@ -567,7 +567,7 @@ namespace emi {
             Ref<CCLabelBMFont> statusLabelRef = statusLabel;
             Ref<CCDrawNode> statusInnerRef = statusInner;
             async::spawn(
-                web::WebRequest().timeout(std::chrono::seconds(12)).get(statusURL),
+                web::WebRequest().timeout(asp::Duration::fromSecs(12)).get(statusURL),
                 [statusLabelRef, statusInnerRef](web::WebResponse response) {
                     if (!statusLabelRef || !statusInnerRef) return;
                     auto statusLabel = statusLabelRef;
