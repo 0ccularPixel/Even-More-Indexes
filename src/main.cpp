@@ -846,6 +846,16 @@ namespace emi {
             buildFooter();
         }
 
+        void onClose(CCObject* sender) override {
+            if (m_editMode) {
+                sources = m_editOriginal;
+                selected = m_editOriginalSelected;
+                m_editOriginal.clear();
+                m_editMode = false;
+            }
+            Popup::onClose(sender);
+        }
+
         bool init() {
             if (!Popup::init(360.f, 280.f)) return false;
             setTitle("Even More Indexes");
