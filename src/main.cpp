@@ -133,12 +133,14 @@ namespace emi {
 
             m_name = TextInput::create(270.f, "Display name");
             m_name->setLabel("Name:");
+            m_name->setMaxCharCount(64);
             m_name->setPosition({center, 174.f});
             m_mainLayer->addChild(m_name);
 
             m_repo = TextInput::create(270.f, "https://github.com/owner/repository");
             m_repo->setLabel("Repo:");
             m_repo->setCommonFilter(CommonFilter::Text);
+            m_repo->setMaxCharCount(256);
             m_repo->setPosition({center, 112.f});
             m_mainLayer->addChild(m_repo);
 
@@ -258,10 +260,14 @@ namespace emi {
                 check->setPosition({12.f, 13.f});
                 row->addChild(check);
 
-                auto label = CCLabelBMFont::create(sources[i].name.c_str(), "bigFont.fnt");
+                auto displayName = sources[i].name;
+                if (displayName.size() > 30) displayName = displayName.substr(0, 27) + "...";
+                if (static_cast<int>(i) == selected) displayName = "> " + displayName;
+                auto label = CCLabelBMFont::create(displayName.c_str(), "bigFont.fnt");
                 label->setScale(.38f);
                 label->setAnchorPoint({0.f, .5f});
                 label->setPosition({29.f, 13.f});
+                if (static_cast<int>(i) == selected) label->setColor({160, 220, 255});
                 row->addChild(label);
 
                 auto pin = CCMenuItemExt::createSpriteExtra(
