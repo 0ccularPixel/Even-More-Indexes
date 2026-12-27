@@ -616,6 +616,15 @@ namespace emi {
         // ScrollLayer's CCRect overload treats the rectangle as the frame's
         // geometry, while the size overload creates a clean local clipping frame.
         // Position that frame explicitly in the popup's coordinate space.
+        auto listBackground = CCScale9Sprite::createWithSpriteFrameName("GJ_square01.png");
+        if (listBackground) {
+            listBackground->setContentSize({380.f, 170.f});
+            listBackground->setPosition({210.f, 149.f});
+            listBackground->setColor({92, 64, 43});
+            listBackground->setOpacity(230);
+            listBackground->setID("emi-index-scroll-background");
+            m_mainLayer->addChild(listBackground, -1);
+        }
         auto list = ScrollLayer::create(CCSize{380.f, 170.f}, true, true);
         list->setPosition({210.f, 149.f});
         list->setID("emi-index-scroll-frame");
@@ -671,11 +680,11 @@ namespace emi {
 
             auto statusOuter = CCDrawNode::create();
             statusOuter->drawDot({0.f, 0.f}, 4.f, ccc4f(0.f, 0.f, 0.f, 1.f));
-            statusOuter->setPosition({160.f, 13.f});
+            statusOuter->setPosition({205.f, 13.f});
             row->addChild(statusOuter);
             auto statusInner = CCDrawNode::create();
             statusInner->drawDot({0.f, 0.f}, 2.4f, ccc4f(0.92f, 0.62f, 0.18f, 1.f));
-            statusInner->setPosition({160.f, 13.f});
+            statusInner->setPosition({205.f, 13.f});
             row->addChild(statusInner);
 
             auto statusURL = sources[i].apiURL + "/v1/mods?limit=1&emi-internal-check=1";
@@ -705,38 +714,58 @@ namespace emi {
                     } else {
                         auto parsed = matjson::parse(response.string().unwrapOr(""));
                         if (parsed.isOk()) {
-                            auto payload = parsed.unwrap();
-                            bool hasLoaderEnvelope = payload.isObject() &&
-                                payload.contains("error") && payload["error"].isString() &&
-                                payload.contains("payload") && payload["payload"].isObject() &&
-                                payload["payload"].contains("data") &&
-                                payload["payload"]["data"].isArray();
-                            if (hasLoaderEnvelope) {
-                                auto const& mods = payload["payload"]["data"];
-                                bool hasCompatibleMod = mods.size() == 0;
-                                if (auto modArray = mods.asArray(); modArray.isOk()) {
+                            auto const& root = parsed.unwrap();
+
+                            // Geode-compatible indexes do not all serialize the
+                            // success error field identically: some return "",
+                            // while others (including the PHP-backed OGI API)
+                            // return null. Both represent a successful response.
+                            bool successfulResponse = root.isObject() &&
+                                (!root.contains("error") || root["error"].isNull() ||
+                                    (root["error"].isString() &&
+                                     root["error"].asString().unwrapOr("").empty()));
+
+                            auto const* modsValue = static_cast<matjson::Value const*>(nullptr);
+                            if (root.contains("payload") && root["payload"].isObject() &&
+                                root["payload"].contains("data") && root["payload"]["data"].isArray()) {
+                                modsValue = &root["payload"]["data"];
+                            } else if (root.contains("data") && root["data"].isArray()) {
+                                // Also accept compatible indexes which expose
+                                // the mod collection directly at the root.
+                                modsValue = &root["data"];
+                            }
+
+                            size_t registeredMods = 0;
+                            if (modsValue) {
+                                if (auto modArray = modsValue->asArray(); modArray.isOk()) {
                                     for (auto const& mod : modArray.unwrap()) {
-                                        if (mod.isObject() && mod.contains("id") && mod["id"].isString() &&
-                                            mod.contains("name") && mod["name"].isString() &&
-                                            mod.contains("versions") && mod["versions"].isArray()) {
-                                            hasCompatibleMod = true;
-                                            break;
+                                        if (mod.isObject() && mod.contains("id") &&
+                                            mod["id"].isString() &&
+                                            !mod["id"].asString().unwrapOr("").empty()) {
+                                            ++registeredMods;
                                         }
                                     }
                                 }
-                                if (!hasCompatibleMod) hasLoaderEnvelope = false;
                             }
-                            if (hasLoaderEnvelope) {
-                                auto errorText = payload["error"].asString().unwrapOr("");
-                                if (errorText.empty()) {
+
+                            if (successfulResponse && modsValue) {
+                                if (registeredMods > 0) {
                                     state = "Online";
                                     dotColor = ccc4f(0.16f, 0.82f, 0.34f, 1.f);
                                     textColor = {65, 220, 105};
                                 } else {
+                                    // The API is reachable and compatible, but
+                                    // it currently has no registered mods.
                                     state = "Partial";
                                     dotColor = ccc4f(0.95f, 0.58f, 0.12f, 1.f);
                                     textColor = {245, 170, 65};
                                 }
+                            } else if (root.isObject() && root.contains("error") &&
+                                root["error"].isString() &&
+                                !root["error"].asString().unwrapOr("").empty()) {
+                                state = "Partial";
+                                dotColor = ccc4f(0.95f, 0.58f, 0.12f, 1.f);
+                                textColor = {245, 170, 65};
                             } else {
                                 state = "Invalid";
                                 dotColor = ccc4f(0.48f, 0.48f, 0.48f, 1.f);
@@ -861,13 +890,13 @@ namespace emi {
                 if (editor) editor->show();
             });
             edit->setID(fmt::format("emi-index-edit-{}", i));
-            edit->setScale(.48f);
+            edit->setScale(.40f);
             edit->setPosition({338.f, 13.f});
             controls->addChild(edit);
 
-            CCNode* deleteIcon = CCSprite::createWithSpriteFrameName("delete-button.png");
-            if (!deleteIcon) deleteIcon = CCSprite::createWithSpriteFrameName("delete-button");
-            if (!deleteIcon) deleteIcon = CCSprite::createWithSpriteFrameName("GJ_button_02.png");
+            CCNode* deleteIcon = CCSprite::createWithSpriteFrameName("trash-button.png");
+            if (!deleteIcon) deleteIcon = CCSprite::createWithSpriteFrameName("trash-button");
+            if (!deleteIcon) deleteIcon = CCSprite::createWithSpriteFrameName("delete-button.png");
             auto remove = CCMenuItemExt::createSpriteExtra(deleteIcon, [this, i](auto) {
                 if (i >= sources.size()) return;
                 createQuickPopup(
@@ -945,7 +974,6 @@ namespace emi {
                 actions->setLayout(RowLayout::create()->setGap(10.f));
                 CCNode* addIcon = CCSprite::createWithSpriteFrameName("add-mod-button.png");
                 if (!addIcon) addIcon = CCSprite::createWithSpriteFrameName("add-mod-button");
-                if (!addIcon) addIcon = CCSprite::createWithSpriteFrameName("GJ_plusBtn_001.png");
                 auto add = CCMenuItemExt::createSpriteExtra(addIcon, [this](auto) {
                     auto editor = SourceEditorPopup::create(-1, [this] {
                         refresh();
