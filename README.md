@@ -6,36 +6,28 @@ A multi-source index manager for Geode's native mod browser. Add compatible inde
 
 ## Features
 
-- Manage up to 32 Geode-compatible index API origins.
-- Add, edit, remove, select, pin and reorder sources.
-- Preserve the active source and original order when pinning/unpinning.
-- Independently control custom indexes and unverified mods.
-- Check API health, show connection status, inspect per-index HTTP status and response time, and configure timeout/visibility.
-- Open manager help and mod settings in-game.
-- Open the active API origin in the system browser or copy it directly to the clipboard.
-- Export a portable clipboard backup containing sources, pin order, selected source, and filter toggles; restore by merging or replacing.
-- Add Geode Official, Open Geode Index, and the EMI Example Index from built-in presets.
-- Open the Index Tools dashboard for a live health summary and a shareable diagnostics report.
-- Import a plain API origin or a portable single-index share string from the clipboard, with URL validation and duplicate checks; copy an individual source to share it.
-- Sort by health state, pin/unpin the selected source, move it to the top of its priority group, enable the selected custom source, or disable custom routing without changing the saved list.
-- Remove confirmed Offline/Invalid sources in one confirmed cleanup operation while preserving the active source when possible.
-- Sort sources A–Z within pinned/unpinned groups, bulk-pin sources confirmed Online, clear all pins, or select Geode Official in one action.
-- Bulk-edit multiple source names and API origins in one pass.
-- Automatically add Open Geode Index when its companion mod is installed.
-
+- Ships with Geode Official and Open Geode Index built in.
+- Geode Official is selected on first launch; the last selected index is remembered.
+- Select another index to route the browser through it, or force Geode Official in mod settings.
+- Add, edit, delete, pin and reorder up to 32 index sources.
+- Check API health and view compact connection indicators.
+- Import a source or export/restore a full clipboard backup.
+- Optional Mods-layer quick-access button with automatic browser refresh on exit.
+- Compact Tools tabs for Sharing, Order and Health; Developer tools appear when Developer Mode is enabled.
+- Independently filter unverified mods.
 ## Install
 
 Download the platform-matching `.geode` artifact from [GitHub Actions](https://github.com/0ccularPixel/Even-More-Indexes/actions/workflows/build.yml), extract it, and install the package with Geode.
 
 ## Use
 
-1. Open **Mods → Search Filters**.
-2. Enable **Custom** and open its settings icon.
-3. Add an index using its HTTPS API origin (for example, `https://index.example.com`).
-4. Select the source with its checkbox. Pinning keeps it above unpinned sources; arrows adjust order within the same group.
-5. Use **Unverified** independently when the selected index supports pending/unverified entries.
+1. Open **Mods → Search Filters** and open the EMI manager.
+2. Geode Official and Open Geode Index are already included.
+3. Select a row to switch the active index. Your selection is remembered.
+4. Add another index using its HTTPS API origin (for example, `https://index.example.com`).
+5. Use **Unverified** independently when the selected index supports pending entries.
 
-Enter the API origin only—not a GitHub repository URL, website path, or individual API route. The server must implement Geode's compatible API endpoints. The included [EMI Example Index](https://github.com/0ccularPixel/EMI-Example-Index) is a test service.
+Enter the API origin only—not a GitHub repository URL, website path, or individual API route. The server must implement Geode's compatible API endpoints. 
 
 ## Build from source
 
@@ -74,7 +66,7 @@ Use a platform-appropriate Geode CLI profile and toolchain. The GitHub Actions w
 
 ### CI builds
 
-The workflow is in `.github/workflows/build.yml`. To build manually on GitHub, open **Actions → Build Geode Mod → Run workflow**. Each successful platform job uploads its own installable `.geode` artifact.
+The workflow is in `.github/workflows/build.yml`. To build manually on GitHub, open **Actions → Build Geode Mod → Run workflow**. The workflow combines Windows, Android, macOS and iOS slices into one universal `.geode` package.
 
 ## Compatibility notes
 
