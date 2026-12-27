@@ -1,13 +1,9 @@
 #include <Geode/Geode.hpp>
 #include <Geode/ui/GeodeUI.hpp>
 #include <Geode/ui/Popup.hpp>
-#include <Geode/ui/LazySprite.hpp>
 #include <Geode/ui/TextInput.hpp>
-#include <Geode/ui/Style.hpp>
-#include <Geode/utils/ColorProvider.hpp>
 #include <Geode/ui/ScrollLayer.hpp>
 #include <Geode/utils/web.hpp>
-#include <Geode/utils/async.hpp>
 #include <Geode/modify/FLAlertLayer.hpp>
 
 #include <algorithm>
@@ -185,7 +181,7 @@ namespace emi {
         return false;
     }
 
-    class SourceEditorPopup : public GeodePopup {
+    class SourceEditorPopup : public Popup {
         TextInput* m_name = nullptr;
         TextInput* m_repo = nullptr;
         TextInput* m_priority = nullptr;
@@ -197,7 +193,7 @@ namespace emi {
         bool m_allowClose = false;
 
         bool init(int editIndex, std::function<void()> onSaved) {
-            if (!GeodePopup::init(350.f, 260.f)) return false;
+            if (!Popup::init(330.f, 250.f)) return false;
             m_editIndex = editIndex;
             m_onSaved = std::move(onSaved);
             bool editing = editIndex >= 0 && editIndex < static_cast<int>(sources.size());
@@ -239,11 +235,11 @@ namespace emi {
             menu->setLayout(RowLayout::create()->setGap(8.f));
 
             auto cancel = CCMenuItemExt::createSpriteExtra(
-                createGeodeButton("Cancel", false, GeodeButtonSprite::Default),
+                ButtonSprite::create("Cancel", "goldFont.fnt", "GJ_button_01.png", .55f),
                 [this](auto) { onClose(nullptr); }
             );
             auto saveBtn = CCMenuItemExt::createSpriteExtra(
-                createGeodeButton("Save", true, GeodeButtonSprite::Install),
+                ButtonSprite::create("Save", "goldFont.fnt", "GJ_button_01.png", .55f),
                 [this](auto) { this->saveSource(); }
             );
             menu->addChild(cancel);
@@ -338,482 +334,545 @@ namespace emi {
     };
 
 
-    static bool initFullscreenIndexLayer(CCLayer* layer, CCNode*& content, float designWidth, float designHeight, char const* title) {
-        if (!layer || !layer->CCLayer::init()) return false;
-        auto win = CCDirector::sharedDirector()->getWinSize();
-        // EMI screens are hosted in their own pushed scene, not drawn over
-        // the Geode ModsLayer / current gameplay scene.
-        auto background = CCLayerColor::create(ccc4(18, 23, 30, 255), win.width, win.height);
-        background->setPosition({0.f, 0.f});
-        layer->addChild(background, -10);
-        auto scale = std::min((win.width - 24.f) / designWidth, (win.height - 24.f) / designHeight);
-        scale = std::clamp(scale, .5f, 1.f);
-        auto root = CCNode::create();
-        root->setContentSize({designWidth, designHeight});
-        root->setPosition({win.width / 2.f, win.height / 2.f});
-        root->setScale(scale);
-        layer->addChild(root);
-        auto panel = CCLayerColor::create(ccc4(22, 29, 38, 255), designWidth, designHeight);
-        root->addChild(panel, -1);
-        auto topRule = CCLayerColor::create(ccc4(61, 91, 105, 255), designWidth, 2.f);
-        topRule->setPosition({0.f, designHeight - 2.f});
-        root->addChild(topRule, 1);
-        auto heading = CCLabelBMFont::create(title, "bigFont.fnt");
-        heading->setScale(.62f);
-        heading->setAnchorPoint({0.f, .5f});
-        heading->setPosition({20.f, designHeight - 25.f});
-        root->addChild(heading, 2);
-        content = root;
-        return true;
-    }
+    class BulkEditPopup : public Popup {
+        std::vector<TextInput*> m_names;
+        std::vector<TextInput*> m_repos;
+        std::vector<IndexSource> m_original;
+        std::function<void()> m_onSaved;
+        bool m_allowClose = false;
 
-    class IndexManagerLayer;
+        bool init(std::function<void()> onSaved) {
+            if (!Popup::init(440.f, 300.f)) return false;
+            m_onSaved = std::move(onSaved);
+            m_original = sources;
+            setTitle("Edit Indexes");
+            auto center = m_mainLayer->getContentWidth() / 2.f;
 
-    class BrowseIndexesLayer : public CCLayer {
-        CCNode* m_mainLayer = nullptr;
-        std::function<void()> m_onReturn;
+            auto scroll = ScrollLayer::create(CCSize{320.f, 170.f}, true, true);
+            scroll->setPosition({180.f, 149.f});
+            scroll->setID("emi-edit-scroll-frame");
+            scroll->m_contentLayer->setPosition({0.f, 111.f});
+            scroll->m_contentLayer->setID("emi-edit-scroll-content");
+            scroll->m_contentLayer->setLayout(
+                ColumnLayout::create()->setGap(8.f)->setAxisReverse(true)
+            );
 
-        struct FeaturedIndex {
-            char const* name;
-            char const* url;
-            char const* description;
-            char const* category;
-            char const* logoURL;
-        };
-
-        static void loadLogo(std::string url, CCNode* row, CCLabelBMFont* fallback) {
-            if (url.empty() || !row || !fallback) return;
-            auto logo = LazySprite::create({48.f, 48.f}, false);
-            if (!logo) return;
-            logo->setAutoResize(true);
-            logo->setPosition({40.f, 52.f});
-            Ref<CCLabelBMFont> fallbackRef = fallback;
-            logo->setLoadCallback([logo, fallbackRef](Result<> result) {
-                if (result && fallbackRef) {
-                    if (auto parent = fallbackRef->getParent()) parent->removeChild(fallbackRef, true);
-                }
-            });
-            row->addChild(logo, 3);
-            logo->loadFromUrl(url);
-        }
-
-        bool init(std::function<void()> onReturn) {
-            m_onReturn = std::move(onReturn);
-            if (!initFullscreenIndexLayer(this, m_mainLayer, 430.f, 390.f, "Browse Indexes")) return false;
-
-            auto intro = CCLabelBMFont::create(
-                "Discover community indexes and subscribe to them", "bigFont.fnt");
-            intro->setScale(.38f);
-            intro->setOpacity(210);
-            intro->setPosition({215.f, 340.f});
-            m_mainLayer->addChild(intro);
-
-            auto section = CCLabelBMFont::create("FEATURED INDEXES", "goldFont.fnt");
-            section->setScale(.42f);
-            section->setAnchorPoint({0.f, .5f});
-            section->setPosition({22.f, 307.f});
-            m_mainLayer->addChild(section);
-
-            auto list = ScrollLayer::create(CCSize{394.f, 220.f}, true, true);
-            list->setPosition({215.f, 150.f});
-            list->setID("emi-browse-scroll-frame");
-            list->m_contentLayer->setPosition({0.f, 0.f});
-            list->m_contentLayer->setID("emi-browse-scroll-content");
-            list->m_contentLayer->setLayout(ColumnLayout::create()->setGap(8.f)->setAxisReverse(true));
-
-            static FeaturedIndex const featured[] = {
-                {
-                    "Open Geode Index",
-                    "https://open-geode.ir",
-                    "The community-maintained index for discovering Geode mods.",
-                    "COMMUNITY INDEX",
-                    "https://open-geode.ir/favicon.ico"
-                },
-                {
-                    "EMI Example Index",
-                    "https://emi-index.0ccularpixel.workers.dev",
-                    "A test index showcasing OccularPixel mods and API compatibility.",
-                    "TEST INDEX",
-                    "https://emi-index.0ccularpixel.workers.dev/favicon.ico"
-                }
-            };
-
-            std::vector<std::pair<Ref<CCNode>, std::string>> searchableRows;
-            for (auto const& entry : featured) {
+            for (size_t i = 0; i < sources.size(); ++i) {
                 auto row = CCNode::create();
-                row->setAnchorPoint({0.f, 0.f});
-                row->setContentSize({394.f, 104.f});
-                row->setID(fmt::format("emi-browse-entry-{}", entry.name));
+                row->setContentSize({390.f, 76.f});
+                row->setID(fmt::format("emi-edit-row-{}", i));
 
-                auto panel = CCLayerColor::create(ColorProvider::get()->color("mod-developer-item-bg"_spr), 394.f, 104.f);
-                panel->setPosition({0.f, 0.f});
-                row->addChild(panel);
+                auto number = CCLabelBMFont::create(
+                    fmt::format("#{}", i + 1).c_str(), "goldFont.fnt"
+                );
+                number->setScale(.42f);
+                number->setAnchorPoint({0.f, .5f});
+                number->setPosition({4.f, 63.f});
+                row->addChild(number);
 
-                auto fallback = CCLabelBMFont::create("n/a", "bigFont.fnt");
-                fallback->setScale(.43f);
-                fallback->setOpacity(128);
-                fallback->setPosition({40.f, 52.f});
-                fallback->setID("emi-browse-logo-fallback");
-                row->addChild(fallback, 2);
-                loadLogo(entry.logoURL, row, fallback);
-
-                auto category = CCLabelBMFont::create(entry.category, "goldFont.fnt");
-                category->setScale(.31f);
-                category->setAnchorPoint({0.f, .5f});
-                category->setOpacity(205);
-                category->setPosition({84.f, 83.f});
-                row->addChild(category);
-
-                auto name = CCLabelBMFont::create(entry.name, "bigFont.fnt");
-                name->setScale(.48f);
-                name->setAnchorPoint({0.f, .5f});
-                name->setPosition({84.f, 63.f});
+                auto name = TextInput::create(365.f, "Display name");
+                name->setID(fmt::format("emi-edit-name-{}", i));
+                name->setLabel("Name:");
+                name->setMaxCharCount(64);
+                name->setString(sources[i].name);
+                name->setPosition({195.f, 48.f});
                 row->addChild(name);
 
-                auto descriptionText = std::string(entry.description);
-                if (descriptionText.size() > 68) descriptionText = descriptionText.substr(0, 65) + "...";
-                auto description = CCLabelBMFont::create(descriptionText.c_str(), "bigFont.fnt");
-                description->setScale(.34f);
-                description->setAnchorPoint({0.f, .5f});
-                description->setOpacity(215);
-                description->setPosition({84.f, 42.f});
-                row->addChild(description);
+                auto apiURL = TextInput::create(365.f, "https://index.example.com");
+                apiURL->setID(fmt::format("emi-edit-api-{}", i));
+                apiURL->setLabel("API URL:");
+                apiURL->setMaxCharCount(256);
+                apiURL->setCommonFilter(CommonFilter::Text);
+                apiURL->setString(sources[i].apiURL);
+                apiURL->setPosition({195.f, 12.f});
+                row->addChild(apiURL);
 
-                auto endpoint = CCLabelBMFont::create(entry.url, "chatFont.fnt");
-                endpoint->setScale(.28f);
-                endpoint->setAnchorPoint({0.f, .5f});
-                endpoint->setOpacity(145);
-                endpoint->setPosition({84.f, 20.f});
-                row->addChild(endpoint);
-
-                bool subscribed = sourceAlreadyExists(entry.url);
-                auto actionSprite = createGeodeButton(
-                    subscribed ? "Added" : "Subscribe", false,
-                    subscribed ? GeodeButtonSprite::Gray : GeodeButtonSprite::Install);
-                if (subscribed) actionSprite->setColor({170, 190, 170});
-                auto action = CCMenuItemExt::createSpriteExtra(actionSprite, [this, entry](auto) {
-                    if (sourceAlreadyExists(entry.url)) {
-                        FLAlertLayer::create("Already Added",
-                            "This index is already in your Indexes list.", "OK")->show();
-                        return;
-                    }
-                    if (sources.size() >= MAX_SOURCES) {
-                        FLAlertLayer::create("Index Limit",
-                            "You can add up to 32 indexes. Remove one before adding another.", "OK")->show();
-                        return;
-                    }
-                    sources.push_back({entry.name, entry.url, false});
-                    if (sources.size() == 1) selected = 0;
-                    save();
-                    auto returnToManager = m_onReturn;
-                    onClose(nullptr);
-                    if (returnToManager) returnToManager();
-                });
-                action->setEnabled(!subscribed);
-                action->setPosition({340.f, 52.f});
-                auto menu = CCMenu::create();
-                menu->setPosition({0.f, 0.f});
-                menu->setContentSize({394.f, 104.f});
-                menu->addChild(action);
-                row->addChild(menu, 4);
-                std::string searchable = std::string(entry.name) + " " + entry.description + " " + entry.category + " " + entry.url;
-                std::transform(searchable.begin(), searchable.end(), searchable.begin(),
-                    [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
-                searchableRows.emplace_back(Ref<CCNode>(row), std::move(searchable));
-                list->m_contentLayer->addChild(row);
+                m_names.push_back(name);
+                m_repos.push_back(apiURL);
+                scroll->m_contentLayer->addChild(row);
             }
+            scroll->m_contentLayer->updateLayout();
+            m_mainLayer->addChild(scroll);
 
-            auto search = TextInput::create(310.f, "Search indexes...");
-            search->setID("emi-browse-search");
-            search->setMaxCharCount(64);
-            search->setCommonFilter(CommonFilter::Text);
-            search->setPosition({215.f, 275.f});
-            search->setCallback([searchableRows, content = Ref<CCNode>(list->m_contentLayer)](std::string const& value) mutable {
-                auto query = value;
-                std::transform(query.begin(), query.end(), query.begin(),
-                    [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
-                for (auto const& [row, searchable] : searchableRows) {
-                    if (row) row->setVisible(query.empty() || searchable.find(query) != std::string::npos);
-                }
-                if (content) content->updateLayout();
-            });
-            m_mainLayer->addChild(search);
-
-            list->m_contentLayer->updateLayout();
-            m_mainLayer->addChild(list);
-            auto browseBorders = createGeodeListBorders({394.f, 220.f});
-            browseBorders->setPosition({215.f, 150.f});
-            m_mainLayer->addChild(browseBorders, 10);
-
-            auto close = CCMenuItemExt::createSpriteExtra(
-                createGeodeButton("Back", false, GeodeButtonSprite::Default),
-                [this](auto) {
-                    auto returnToManager = m_onReturn;
-                    onClose(nullptr);
-                    if (returnToManager) returnToManager();
-                });
             auto footer = CCMenu::create();
-            footer->setPosition({215.f, 22.f});
-            footer->addChild(close);
+            footer->setPosition({center, 27.f});
+            footer->setLayout(RowLayout::create()->setGap(14.f));
+            footer->addChild(CCMenuItemExt::createSpriteExtra(
+                ButtonSprite::create("Cancel", "goldFont.fnt", "GJ_button_01.png", .6f),
+                [this](auto) { onClose(nullptr); }
+            ));
+            footer->addChild(CCMenuItemExt::createSpriteExtra(
+                ButtonSprite::create("Save", "goldFont.fnt", "GJ_button_01.png", .6f),
+                [this](auto) { saveAll(); }
+            ));
+            footer->updateLayout();
             m_mainLayer->addChild(footer);
             return true;
         }
 
+        void saveAll() {
+            std::vector<IndexSource> updated = sources;
+            std::unordered_set<std::string> seen;
+            for (size_t i = 0; i < updated.size(); ++i) {
+                auto name = trim(m_names[i]->getString());
+                auto apiURL = normalizeAPIBaseURL(m_repos[i]->getString());
+                auto key = apiURL;
+                std::transform(key.begin(), key.end(), key.begin(),
+                    [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+                if (name.empty() || name.size() > 64 || apiURL.empty()) {
+                    FLAlertLayer::create("Invalid Index", fmt::format("Index #{} needs a name and a valid HTTPS API base URL.", i + 1), "OK")->show();
+                    return;
+                }
+                if (!seen.insert(key).second) {
+                    FLAlertLayer::create("Duplicate Index", fmt::format("Index #{} uses an API endpoint that is already listed.", i + 1), "OK")->show();
+                    return;
+                }
+                updated[i].name = name;
+                updated[i].apiURL = apiURL;
+            }
+            sources = std::move(updated);
+            save();
+            m_allowClose = true;
+            Popup::onClose(nullptr);
+            if (m_onSaved) m_onSaved();
+        }
+
+        bool hasChanges() const {
+            if (m_names.size() != m_original.size() || m_repos.size() != m_original.size()) return true;
+            for (size_t i = 0; i < m_original.size(); ++i) {
+                if (m_names[i]->getString() != m_original[i].name ||
+                    m_repos[i]->getString() != m_original[i].apiURL) return true;
+            }
+            return false;
+        }
+
+        void onClose(CCObject* sender) override {
+            if (m_allowClose || m_names.empty()) {
+                Popup::onClose(sender);
+                return;
+            }
+            if (!hasChanges()) {
+                Popup::onClose(sender);
+                return;
+            }
+            createQuickPopup(
+                "Unsaved Changes",
+                "You have unsaved changes. Do you want to keep editing or discard them?",
+                "Keep Editing", "Discard",
+                [this](FLAlertLayer*, bool discard) {
+                    if (!discard) return;
+                    m_allowClose = true;
+                    Popup::onClose(nullptr);
+                }
+            );
+        }
+
     public:
-        void show() {
-            auto scene = CCScene::create();
-            scene->setID("emi-index-browse-scene");
-            scene->addChild(this);
-            CCDirector::sharedDirector()->pushScene(scene);
-        }
-        void onClose(CCObject*) {
-            if (auto director = CCDirector::sharedDirector()) director->popScene();
-        }
-        static BrowseIndexesLayer* create(std::function<void()> onReturn) {
-            auto ret = new BrowseIndexesLayer();
-            if (ret && ret->init(std::move(onReturn))) { ret->autorelease(); return ret; }
+        static BulkEditPopup* create(std::function<void()> onSaved) {
+            auto ret = new BulkEditPopup();
+            if (ret && ret->init(std::move(onSaved))) {
+                ret->autorelease();
+                return ret;
+            }
             delete ret;
             return nullptr;
         }
     };
 
-    class IndexManagerLayer : public CCLayer {
-        CCNode* m_mainLayer = nullptr;
+    class IndexManagerPopup : public Popup {
         ScrollLayer* m_list = nullptr;
         CCMenu* m_footer = nullptr;
+        bool m_editMode = false;
+        std::vector<TextInput*> m_editNames;
+        std::vector<TextInput*> m_editURLs;
+        std::vector<IndexSource> m_editOriginal;
+        int m_editOriginalSelected = 0;
+
+        void refresh() {
+            save();
+            rebuildList();
+        }
 
         void rebuildList() {
+            if (m_list) {
+                m_mainLayer->removeChild(m_list);
+                m_list = nullptr;
+            }
+        // ScrollLayer's CCRect overload treats the rectangle as the frame's
+        // geometry, while the size overload creates a clean local clipping frame.
+        // Position that frame explicitly in the popup's coordinate space.
+        auto list = ScrollLayer::create(CCSize{320.f, 170.f}, true, true);
+        list->setPosition({180.f, 149.f});
+        list->setID("emi-index-scroll-frame");
+        list->m_contentLayer->setPosition({0.f, 111.f});
+        list->m_contentLayer->setID("emi-index-scroll-content");
+        list->m_contentLayer->setLayout(ScrollLayer::createDefaultListLayout(7.f));
+
+        for (size_t i = 0; i < sources.size(); ++i) {
+            auto row = CCNode::create();
+            row->setAnchorPoint({0.f, 0.f});
+            row->setContentSize({320.f, 26.f});
+            row->setID(fmt::format("emi-index-row-{}", i));
+
+            // Keep labels on a plain node and interactive items in their own menu.
+            // CCMenu recalculates its content bounds from menu items, which caused
+            // the row's text to be positioned outside the visible scroll viewport.
+            auto controls = CCMenu::create();
+            controls->setAnchorPoint({0.f, 0.f});
+            controls->setPosition({0.f, 0.f});
+            controls->setContentSize({320.f, 26.f});
+            controls->setID(fmt::format("emi-index-row-controls-{}", i));
+            row->addChild(controls);
+
+            auto check = CCMenuItemExt::createTogglerWithStandardSprites(.55f,
+                [this, i](CCMenuItemToggler*) {
+                selected = static_cast<int>(i);
+                save();
+                refresh();
+                });
+            check->toggle(static_cast<int>(i) == selected);
+            check->setPosition({12.f, 13.f});
+            controls->addChild(check);
+
+            auto displayName = sources[i].name;
+            if (displayName.size() > 30) displayName = displayName.substr(0, 27) + "...";
+            if (static_cast<int>(i) == selected) displayName = "> " + displayName;
+            auto label = CCLabelBMFont::create(displayName.c_str(), "bigFont.fnt");
+            label->setID(fmt::format("emi-index-name-{}", i));
+            label->setScale(.38f);
+            label->setAnchorPoint({0.f, .5f});
+            label->setPosition({29.f, 13.f});
+            if (static_cast<int>(i) == selected) label->setColor({160, 220, 255});
+            row->addChild(label);
+
+            auto pinIcon = CCSprite::createWithSpriteFrameName("geode.loader/pin.png");
+            if (pinIcon) {
+                pinIcon->setColor(sources[i].pinned ? ccYELLOW : ccWHITE);
+                pinIcon->setOpacity(sources[i].pinned ? 255 : 175);
+            }
+            auto pin = CCMenuItemExt::createSpriteExtra(
+                pinIcon,
+                [this, i](auto) {
+                auto sourceIndex = static_cast<int>(i);
+                if (sourceIndex < 0 || sourceIndex >= static_cast<int>(sources.size())) return;
+                auto source = sources[sourceIndex];
+                auto selectedURL = selected >= 0 && selected < static_cast<int>(sources.size())
+                    ? sources[selected].apiURL : std::string{};
+                if (!source.pinned) {
+                    source.unpinnedPosition = sourceIndex;
+                    source.pinned = true;
+                    sources.erase(sources.begin() + sourceIndex);
+                    auto insertAt = std::find_if(sources.begin(), sources.end(),
+                        [](IndexSource const& item) { return !item.pinned; });
+                    sources.insert(insertAt, source);
+                } else {
+                    source.pinned = false;
+                    sources.erase(sources.begin() + sourceIndex);
+                    auto insertAt = std::min(
+                        std::max(source.unpinnedPosition, 0),
+                        static_cast<int>(sources.size())
+                    );
+                    auto firstUnpinned = std::find_if(sources.begin(), sources.end(),
+                        [](IndexSource const& item) { return !item.pinned; });
+                    auto pinnedCount = static_cast<int>(std::distance(sources.begin(), firstUnpinned));
+                    insertAt = std::max(insertAt, pinnedCount);
+                    sources.insert(sources.begin() + insertAt, source);
+                }
+                // Preserve the active source even when pinning moves rows.
+                auto selectedIt = std::find_if(sources.begin(), sources.end(),
+                    [&](IndexSource const& item) { return item.apiURL == selectedURL; });
+                selected = selectedIt == sources.end()
+                    ? 0 : static_cast<int>(std::distance(sources.begin(), selectedIt));
+                save();
+                refresh();
+                });
+            pin->setID(fmt::format("emi-index-pin-{}", i));
+            pin->setScale(.5f);
+            pin->setPosition({250.f, 13.f});
+            controls->addChild(pin);
+
+            bool canMoveUp = i > 0;
+            auto upIcon = CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
+            if (upIcon) {
+                upIcon->setRotation(90.f);
+                if (!canMoveUp) {
+                upIcon->setColor({105, 105, 105});
+                upIcon->setOpacity(90);
+                }
+            }
+            auto up = CCMenuItemExt::createSpriteExtra(
+                upIcon,
+                [this, i](auto) {
+                if (i == 0 || i >= sources.size()) return;
+                std::swap(sources[i], sources[i - 1]);
+                if (selected == static_cast<int>(i)) --selected;
+                else if (selected == static_cast<int>(i - 1)) ++selected;
+                save();
+                refresh();
+                });
+            up->setID(fmt::format("emi-index-up-{}", i));
+            up->setScale(.4f);
+            up->setEnabled(canMoveUp);
+            up->setPosition({280.f, 13.f});
+            controls->addChild(up);
+
+            bool canMoveDown = i + 1 < sources.size();
+            auto downIcon = CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
+            if (downIcon) {
+                downIcon->setRotation(-90.f);
+                if (!canMoveDown) {
+                downIcon->setColor({105, 105, 105});
+                downIcon->setOpacity(90);
+                }
+            }
+            auto down = CCMenuItemExt::createSpriteExtra(
+                downIcon,
+                [this, i](auto) {
+                if (i + 1 >= sources.size() || i >= sources.size()) return;
+                std::swap(sources[i], sources[i + 1]);
+                if (selected == static_cast<int>(i)) ++selected;
+                else if (selected == static_cast<int>(i + 1)) --selected;
+                save();
+                refresh();
+                });
+            down->setID(fmt::format("emi-index-down-{}", i));
+            down->setScale(.4f);
+            down->setEnabled(canMoveDown);
+            down->setPosition({305.f, 13.f});
+            controls->addChild(down);
+            list->m_contentLayer->addChild(row);
+        }
+
+        // Force the column layout to calculate child positions and expand the
+        // content layer before the ScrollLayer is displayed. Without this,
+        // children retain their default origin positions and escape the clip.
+        list->m_contentLayer->updateLayout();
+        m_mainLayer->addChild(list);
+        m_list = list;
+        }
+
+        void buildFooter() {
+            if (m_footer) {
+                m_mainLayer->removeChild(m_footer, true);
+                m_footer = nullptr;
+            }
+            auto footer = CCMenu::create();
+            footer->setID("emi-index-manager-footer");
+            footer->setPosition({m_mainLayer->getContentWidth() / 2.f, 22.f});
+            footer->setLayout(RowLayout::create()->setGap(12.f));
+            if (m_editMode) {
+                footer->addChild(CCMenuItemExt::createSpriteExtra(
+                    ButtonSprite::create("Cancel", "goldFont.fnt", "GJ_button_01.png", .6f),
+                    [this](auto) { cancelEdit(); }));
+                footer->addChild(CCMenuItemExt::createSpriteExtra(
+                    ButtonSprite::create("Save", "goldFont.fnt", "GJ_button_01.png", .6f),
+                    [this](auto) { saveEdits(); }));
+            } else {
+                footer->addChild(CCMenuItemExt::createSpriteExtra(
+                    ButtonSprite::create("Close", "goldFont.fnt", "GJ_button_01.png", .6f),
+                    [this](auto) { onClose(nullptr); }));
+                footer->addChild(CCMenuItemExt::createSpriteExtra(
+                    ButtonSprite::create("Edit", "goldFont.fnt", "GJ_button_01.png", .6f),
+                    [this](auto) { beginEdit(); }));
+                footer->addChild(CCMenuItemExt::createSpriteExtra(
+                    ButtonSprite::create("Add", "goldFont.fnt", "GJ_button_01.png", .6f),
+                    [this](auto) {
+                        auto editor = SourceEditorPopup::create(-1, [] {
+                            IndexManagerPopup::create()->show();
+                        });
+                        if (editor) {
+                            onClose(nullptr);
+                            editor->show();
+                        }
+                    }));
+            }
+            footer->updateLayout();
+            m_mainLayer->addChild(footer);
+            m_footer = footer;
+        }
+
+        void beginEdit(bool takeSnapshot = true) {
+            m_editMode = true;
+            setTitle("Edit Indexes");
+            m_editNames.clear();
+            m_editURLs.clear();
             if (m_list) {
                 m_mainLayer->removeChild(m_list, true);
                 m_list = nullptr;
             }
-            auto list = ScrollLayer::create(CCSize{380.f, 232.f}, true, true);
-            list->setPosition({210.f, 169.f});
-            list->setID("emi-index-scroll-frame");
-            list->m_contentLayer->setPosition({0.f, -63.f});
-            list->m_contentLayer->setID("emi-index-scroll-content");
-            list->m_contentLayer->setLayout(ScrollLayer::createDefaultListLayout(7.f));
+            auto scroll = ScrollLayer::create(CCSize{320.f, 170.f}, true, true);
+            scroll->setPosition({180.f, 149.f});
+            scroll->setID("emi-index-scroll-frame");
+            scroll->m_contentLayer->setPosition({0.f, 111.f});
+            scroll->m_contentLayer->setID("emi-index-scroll-content");
+            scroll->m_contentLayer->setLayout(ColumnLayout::create()->setGap(8.f)->setAxisReverse(true));
 
+            if (takeSnapshot) {
+                m_editOriginal = sources;
+                m_editOriginalSelected = selected;
+            }
             for (size_t i = 0; i < sources.size(); ++i) {
                 auto row = CCNode::create();
                 row->setAnchorPoint({0.f, 0.f});
-                row->setContentSize({380.f, 46.f});
+                row->setContentSize({320.f, 76.f});
                 row->setID(fmt::format("emi-index-row-{}", i));
-                auto rowPanel = CCLayerColor::create(ColorProvider::get()->color("mod-list-bg"_spr), 380.f, 46.f);
-                rowPanel->setPosition({0.f, 0.f});
-                row->addChild(rowPanel, -1);
-                auto controls = CCMenu::create();
-                controls->setAnchorPoint({0.f, 0.f});
-                controls->setPosition({0.f, 0.f});
-                controls->setContentSize({380.f, 46.f});
-                controls->setID(fmt::format("emi-index-row-controls-{}", i));
-                row->addChild(controls);
+                auto number = CCLabelBMFont::create(fmt::format("#{}", i + 1).c_str(), "goldFont.fnt");
+                number->setID(fmt::format("emi-index-number-{}", i));
+                number->setScale(.4f);
+                number->setAnchorPoint({0.f, .5f});
+                number->setPosition({4.f, 65.f});
+                row->addChild(number);
 
-                auto check = CCMenuItemExt::createTogglerWithStandardSprites(.55f,
-                    [this, i](CCMenuItemToggler*) {
-                        if (i >= sources.size()) return;
-                        selected = static_cast<int>(i);
-                        save();
-                        rebuildList();
-                    });
-                check->toggle(static_cast<int>(i) == selected);
-                check->setPosition({15.f, 23.f});
-                controls->addChild(check);
+                auto name = TextInput::create(230.f, "Display name");
+                name->setID(fmt::format("emi-index-name-{}", i));
+                name->setLabel("Name:");
+                name->setMaxCharCount(64);
+                name->setString(sources[i].name);
+                name->setPosition({125.f, 47.f});
+                row->addChild(name);
 
-                auto displayName = sources[i].name;
-                if (displayName.size() > 23) displayName = displayName.substr(0, 20) + "...";
-                auto label = CCLabelBMFont::create(displayName.c_str(), "bigFont.fnt");
-                label->setID(fmt::format("emi-index-name-{}", i));
-                label->setScale(.42f);
-                label->setAnchorPoint({0.f, .5f});
-                label->setPosition({34.f, 30.f});
-                if (static_cast<int>(i) == selected) label->setColor({160, 220, 255});
-                row->addChild(label);
+                auto api = TextInput::create(230.f, "https://index.example.com");
+                api->setID(fmt::format("emi-index-api-{}", i));
+                api->setLabel("API URL:");
+                api->setMaxCharCount(256);
+                api->setCommonFilter(CommonFilter::Text);
+                api->setString(sources[i].apiURL);
+                api->setPosition({125.f, 12.f});
+                row->addChild(api);
+                m_editNames.push_back(name);
+                m_editURLs.push_back(api);
 
-                auto endpointText = sources[i].apiURL;
-                if (endpointText.size() > 46) endpointText = endpointText.substr(0, 43) + "...";
-                auto endpointLabel = CCLabelBMFont::create(endpointText.c_str(), "chatFont.fnt");
-                endpointLabel->setScale(.25f);
-                endpointLabel->setAnchorPoint({0.f, .5f});
-                endpointLabel->setOpacity(150);
-                endpointLabel->setPosition({34.f, 11.f});
-                row->addChild(endpointLabel);
-
-                auto pinIcon = CCSprite::createWithSpriteFrameName("geode.loader/pin.png");
-                if (pinIcon) {
-                    pinIcon->setColor(sources[i].pinned ? ccYELLOW : ccWHITE);
-                    pinIcon->setOpacity(sources[i].pinned ? 255 : 175);
-                }
-                auto pin = CCMenuItemExt::createSpriteExtra(pinIcon, [this, i](auto) {
+                CCNode* deleteIcon = CCSprite::createWithSpriteFrameName("delete-button.png");
+                if (!deleteIcon) deleteIcon = CCSprite::createWithSpriteFrameName("delete-button");
+                if (!deleteIcon) deleteIcon = CCLabelBMFont::create("X", "bigFont.fnt");
+                auto deleteButton = CCMenuItemExt::createSpriteExtra(deleteIcon, [this, i](auto) {
                     if (i >= sources.size()) return;
-                    auto source = sources[i];
-                    auto selectedURL = selected >= 0 && selected < static_cast<int>(sources.size())
-                        ? sources[selected].apiURL : std::string{};
-                    if (!source.pinned) {
-                        source.unpinnedPosition = static_cast<int>(i);
-                        source.pinned = true;
-                        sources.erase(sources.begin() + static_cast<int>(i));
-                        auto insertAt = std::find_if(sources.begin(), sources.end(),
-                            [](IndexSource const& item) { return !item.pinned; });
-                        sources.insert(insertAt, source);
-                    } else {
-                        source.pinned = false;
-                        sources.erase(sources.begin() + static_cast<int>(i));
-                        auto firstUnpinned = std::find_if(sources.begin(), sources.end(),
-                            [](IndexSource const& item) { return !item.pinned; });
-                        auto pinnedCount = static_cast<int>(std::distance(sources.begin(), firstUnpinned));
-                        auto insertAt = std::clamp(source.unpinnedPosition, pinnedCount, static_cast<int>(sources.size()));
-                        sources.insert(sources.begin() + insertAt, source);
-                    }
-                    auto active = std::find_if(sources.begin(), sources.end(),
-                        [&](IndexSource const& item) { return item.apiURL == selectedURL; });
-                    selected = active == sources.end() ? 0 : static_cast<int>(std::distance(sources.begin(), active));
-                    save();
-                    rebuildList();
-                });
-                pin->setID(fmt::format("emi-index-pin-{}", i));
-                pin->setScale(.43f);
-                pin->setPosition({238.f, 23.f});
-                controls->addChild(pin);
-
-                auto upIcon = CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
-                if (upIcon) upIcon->setRotation(90.f);
-                auto up = CCMenuItemExt::createSpriteExtra(upIcon, [this, i](auto) {
-                    if (i == 0 || i >= sources.size() || sources[i].pinned != sources[i - 1].pinned) return;
-                    std::swap(sources[i], sources[i - 1]);
-                    if (selected == static_cast<int>(i)) --selected;
-                    else if (selected == static_cast<int>(i - 1)) ++selected;
-                    save();
-                    rebuildList();
-                });
-                up->setID(fmt::format("emi-index-up-{}", i));
-                up->setScale(.34f);
-                up->setEnabled(i > 0 && sources[i].pinned == sources[i - 1].pinned);
-                up->setPosition({260.f, 23.f});
-                controls->addChild(up);
-
-                auto downIcon = CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
-                if (downIcon) downIcon->setRotation(-90.f);
-                auto down = CCMenuItemExt::createSpriteExtra(downIcon, [this, i](auto) {
-                    if (i + 1 >= sources.size() || sources[i].pinned != sources[i + 1].pinned) return;
-                    std::swap(sources[i], sources[i + 1]);
-                    if (selected == static_cast<int>(i)) ++selected;
-                    else if (selected == static_cast<int>(i + 1)) --selected;
-                    save();
-                    rebuildList();
-                });
-                down->setID(fmt::format("emi-index-down-{}", i));
-                down->setScale(.34f);
-                down->setEnabled(i + 1 < sources.size() && sources[i].pinned == sources[i + 1].pinned);
-                down->setPosition({280.f, 23.f});
-                controls->addChild(down);
-
-                auto editSprite = createGeodeButton("Edit", false, GeodeButtonSprite::Default);
-                auto edit = CCMenuItemExt::createSpriteExtra(editSprite, [this, i](auto) {
-                    if (i >= sources.size()) return;
-                    auto popup = SourceEditorPopup::create(static_cast<int>(i), [] { IndexManagerLayer::create()->show(); });
-                    if (popup) { onClose(nullptr); popup->show(); }
-                });
-                edit->setID(fmt::format("emi-index-edit-{}", i));
-                edit->setPosition({315.f, 23.f});
-                controls->addChild(edit);
-
-                auto deleteDisplay = createGeodeButton("Delete", false, GeodeButtonSprite::Delete);
-                auto remove = CCMenuItemExt::createSpriteExtra(deleteDisplay, [this, i](auto) {
-                    if (i >= sources.size()) return;
-                    createQuickPopup("Delete Index",
-                        fmt::format("Are you sure you want to remove \"{}\" from your Indexes list?", sources[i].name),
+                    createQuickPopup(
+                        "Delete Index",
+                        fmt::format("Are you sure you want to delete \"{}\" from your index list?", sources[i].name),
                         "Cancel", "Delete",
                         [this, i](FLAlertLayer*, bool confirmed) {
                             if (!confirmed || i >= sources.size()) return;
+                            for (size_t j = 0; j < sources.size(); ++j) {
+                                if (j == i) continue;
+                                if (j < m_editNames.size() && m_editNames[j]) {
+                                    sources[j].name = trim(m_editNames[j]->getString());
+                                    sources[j].apiURL = normalizeAPIBaseURL(m_editURLs[j]->getString());
+                                }
+                            }
                             auto selectedURL = selected >= 0 && selected < static_cast<int>(sources.size())
                                 ? sources[selected].apiURL : std::string{};
                             sources.erase(sources.begin() + static_cast<int>(i));
                             if (sources.empty()) selected = 0;
                             else {
                                 auto active = std::find_if(sources.begin(), sources.end(),
-                                    [&](IndexSource const& item) { return item.apiURL == selectedURL; });
+                                    [&](IndexSource const& source) { return source.apiURL == selectedURL; });
                                 selected = active == sources.end()
                                     ? std::min(static_cast<int>(i), static_cast<int>(sources.size()) - 1)
                                     : static_cast<int>(std::distance(sources.begin(), active));
                             }
-                            save();
-                            rebuildList();
-                        });
+                            m_editNames.clear();
+                            m_editURLs.clear();
+                            if (m_list) {
+                                m_mainLayer->removeChild(m_list, true);
+                                m_list = nullptr;
+                            }
+                            beginEdit(false);
+                        }
+                    );
                 });
-                remove->setID(fmt::format("emi-index-delete-{}", i));
-                remove->setPosition({355.f, 23.f});
-                controls->addChild(remove);
-                list->m_contentLayer->addChild(row);
+                deleteButton->setID(fmt::format("emi-index-delete-{}", i));
+                deleteButton->setScale(.55f);
+                deleteButton->setPosition({290.f, 30.f});
+                auto deleteMenu = CCMenu::create();
+                deleteMenu->setAnchorPoint({0.f, 0.f});
+                deleteMenu->setPosition({0.f, 0.f});
+                deleteMenu->setContentSize({320.f, 76.f});
+                deleteMenu->setID(fmt::format("emi-index-delete-menu-{}", i));
+                deleteMenu->addChild(deleteButton);
+                row->addChild(deleteMenu);
+
+                scroll->m_contentLayer->addChild(row);
             }
-            list->m_contentLayer->updateLayout();
-            m_mainLayer->addChild(list);
-            auto managerBorders = createGeodeListBorders({380.f, 232.f});
-            managerBorders->setPosition({210.f, 169.f});
-            m_mainLayer->addChild(managerBorders, 10);
-            m_list = list;
+            scroll->m_contentLayer->updateLayout();
+            m_mainLayer->addChild(scroll);
+            m_list = scroll;
+            buildFooter();
         }
 
-        void buildFooter() {
-            auto footer = CCMenu::create();
-            footer->setID("emi-index-manager-footer");
-            footer->setPosition({210.f, 25.f});
-            footer->setLayout(RowLayout::create()->setGap(12.f));
-            footer->addChild(CCMenuItemExt::createSpriteExtra(
-                createGeodeButton("Close", false, GeodeButtonSprite::Default),
-                [this](auto) { onClose(nullptr); }));
-            footer->addChild(CCMenuItemExt::createSpriteExtra(
-                createGeodeButton("Browse", false, GeodeButtonSprite::Default),
-                [this](auto) { onClose(nullptr); BrowseIndexesLayer::create([] { IndexManagerLayer::create()->show(); })->show(); }));
-            footer->updateLayout();
-            m_mainLayer->addChild(footer);
-            m_footer = footer;
+        void cancelEdit() {
+            sources = m_editOriginal;
+            selected = m_editOriginalSelected;
+            m_editOriginal.clear();
+            m_editMode = false;
+            setTitle("Even More Indexes");
+            m_editNames.clear();
+            m_editURLs.clear();
+            m_editOriginal.clear();
+            rebuildList();
+            buildFooter();
+        }
 
-            auto addIcon = CCSprite::createWithSpriteFrameName("geode.loader/add-mod-button.png");
-            if (!addIcon) addIcon = CCSprite::createWithSpriteFrameName("add-mod-button.png");
-            CCMenuItemSpriteExtra* add = nullptr;
-            if (addIcon) {
-                addIcon->setScale(.72f);
-                add = CCMenuItemExt::createSpriteExtra(addIcon, [this](auto) {
-                    auto popup = SourceEditorPopup::create(-1, [] { IndexManagerLayer::create()->show(); });
-                    if (popup) { onClose(nullptr); popup->show(); }
-                });
-            } else {
-                add = CCMenuItemExt::createSpriteExtra(
-                    ButtonSprite::create("+", "goldFont.fnt", "GJ_button_01.png", .5f),
-                    [this](auto) {
-                        auto popup = SourceEditorPopup::create(-1, [] { IndexManagerLayer::create()->show(); });
-                        if (popup) { onClose(nullptr); popup->show(); }
-                    });
-                add->setScale(.72f);
+        void saveEdits() {
+            std::vector<IndexSource> updated = sources;
+            std::unordered_set<std::string> seen;
+            for (size_t i = 0; i < updated.size(); ++i) {
+                auto name = trim(m_editNames[i]->getString());
+                auto apiURL = normalizeAPIBaseURL(m_editURLs[i]->getString());
+                auto key = apiURL;
+                std::transform(key.begin(), key.end(), key.begin(),
+                    [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+                if (name.empty() || name.size() > 64 || apiURL.empty()) {
+                    FLAlertLayer::create("Invalid Index",
+                        fmt::format("Index #{} needs a name and a valid HTTPS API base URL.", i + 1), "OK")->show();
+                    return;
+                }
+                if (!seen.insert(key).second) {
+                    FLAlertLayer::create("Duplicate Index",
+                        fmt::format("Index #{} uses an API endpoint that is already listed.", i + 1), "OK")->show();
+                    return;
+                }
+                updated[i].name = name;
+                updated[i].apiURL = apiURL;
             }
-            add->setID("emi-index-manual-add");
-            add->setPosition({395.f, 315.f});
-            auto corner = CCMenu::create();
-            corner->setPosition({0.f, 0.f});
-            corner->addChild(add);
-            m_mainLayer->addChild(corner);
+            sources = std::move(updated);
+            save();
+            m_editMode = false;
+            m_editOriginal.clear();
+            setTitle("Even More Indexes");
+            m_editNames.clear();
+            m_editURLs.clear();
+            rebuildList();
+            buildFooter();
+        }
+
+        void onClose(CCObject* sender) override {
+            if (m_editMode) {
+                sources = m_editOriginal;
+                selected = m_editOriginalSelected;
+                m_editOriginal.clear();
+                m_editMode = false;
+            }
+            Popup::onClose(sender);
         }
 
         bool init() {
-            if (!initFullscreenIndexLayer(this, m_mainLayer, 420.f, 340.f, "Indexes")) return false;
+            if (!Popup::init(360.f, 280.f)) return false;
+            setTitle("Even More Indexes");
+
             rebuildList();
+
             buildFooter();
             return true;
         }
+
     public:
-        void show() {
-            auto scene = CCScene::create();
-            scene->setID("emi-index-manager-scene");
-            scene->addChild(this);
-            CCDirector::sharedDirector()->pushScene(scene);
-        }
-        void onClose(CCObject*) {
-            if (auto director = CCDirector::sharedDirector()) director->popScene();
-        }
-        static IndexManagerLayer* create() {
-            auto ret = new IndexManagerLayer();
-            if (ret && ret->init()) { ret->autorelease(); return ret; }
+        static IndexManagerPopup* create() {
+            auto ret = new IndexManagerPopup();
+            if (ret && ret->init()) {
+                ret->autorelease();
+                return ret;
+            }
             delete ret;
             return nullptr;
         }
@@ -821,7 +880,7 @@ namespace emi {
 
     static void openManager() {
         ensureOpenGeodeIndexSource();
-        IndexManagerLayer::create()->show();
+        IndexManagerPopup::create()->show();
     }
 
     static void applySelectedIndex(std::string& url) {
@@ -922,7 +981,7 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
         m_buttonMenu->addChild(toggle);
 
         auto manager = CCMenuItemExt::createSpriteExtra(
-            ButtonSprite::create("Indexes", "bigFont.fnt", "GJ_button_01.png", .5f),
+            ButtonSprite::create("Indexes", "bigFont.fnt", "GJ_button_01.png", .22f),
             [](auto) { emi::openManager(); });
         manager->setID("emi-indexes-entry");
         manager->setPosition({53.f, 45.f});
@@ -947,8 +1006,6 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
         m_buttonMenu->addChild(unvLabel);
 
         emi::ensureOpenGeodeIndexSource();
-
-
         if (Loader::get()->isModLoaded("lil2kki.open-geode-index-2.2091")) {
             auto menu = Ref(m_buttonMenu);
             auto removeLegacyControls = [menu] {
@@ -994,11 +1051,6 @@ $on_mod(Loaded) {
     web::WebRequestInterceptEvent().listen(
         [](std::string_view, web::WebRequest& req) {
             std::string url = req.getUrl().data();
-            // Catalogue logos are external image assets, not Geode API calls.
-            // Do not route the Open Geode favicon through the selected index.
-            if (url == "https://open-geode.ir/favicon.ico") {
-                return ListenerResult::Propagate;
-            }
             if (url.rfind("https://api.geode-sdk.org", 0) == 0) {
                 req.header("X-Upstream-Url", url);
             }
