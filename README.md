@@ -28,6 +28,10 @@ Even More Indexes adds a multi-source index selector to Geode's native mod-brows
 - Review the first GitHub Actions build results and fix any SDK/compiler diagnostics.
 - Install the generated Windows and Android packages in real Geode 6.2.0 environments and test the complete browser/install flow.
 
+## Example test index
+
+The companion [EMI Example Index](https://github.com/0ccularPixel/EMI-Example-Index) contains test entries for RDR Port and Quotes. It is a separate API service project; add its deployed HTTPS Worker URL to the source manager, not the GitHub repository URL.
+
 ## Important compatibility note
 
 Sources are HTTPS origins for servers that already implement the Geode-compatible API. Even More Indexes redirects Geode's native API requests to the selected origin, following Open Geode Index's request-interception approach. A GitHub repository URL is not a valid source. The built-in Open Geode logo adapter is only applied when Open Geode Index is the active endpoint; custom endpoints retain their native logo routes.
