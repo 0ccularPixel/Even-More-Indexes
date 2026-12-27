@@ -782,21 +782,31 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
         m_buttonMenu->addChild(unvLabel);
 
         if (Loader::get()->isModLoaded("lil2kki.open-geode-index-2.2091")) {
+            // Defer until the other FLAlertLayer::show hooks have added their
+            // controls. Match the actual toggle type and exact label, not just
+            // arbitrary nodes at nearby coordinates.
             auto menu = Ref(m_buttonMenu);
-            Loader::get()->queueInMainThread([menu] {
+            auto removeLegacyControls = [menu] {
                 if (!menu) return;
+                std::vector<CCNode*> remove;
                 auto children = menu->getChildren();
                 CCObject* object = nullptr;
                 CCARRAY_FOREACH(children, object) {
                     auto node = typeinfo_cast<CCNode*>(object);
                     if (!node) continue;
                     auto pos = node->getPosition();
-                    // Open Geode Index 1.3.1 places its legacy toggle and label here.
-                    if ((std::abs(pos.x - 20.f) < 1.f && std::abs(pos.y - 45.f) < 1.f) ||
-                        (std::abs(pos.x - 32.f) < 1.f && std::abs(pos.y - 45.f) < 1.f)) {
-                        menu->removeChild(node, true);
-                    }
+                    bool legacyToggle = typeinfo_cast<CCMenuItemToggler*>(node) &&
+                        std::abs(pos.x - 20.f) < 1.f && std::abs(pos.y - 45.f) < 1.f;
+                    auto label = typeinfo_cast<CCLabelBMFont*>(node);
+                    bool legacyLabel = label && label->getString() == "Alt. Index" &&
+                        std::abs(pos.x - 32.f) < 1.f && std::abs(pos.y - 45.f) < 1.f;
+                    if (legacyToggle || legacyLabel) remove.push_back(node);
                 }
+                for (auto node : remove) menu->removeChild(node, true);
+            };
+            Loader::get()->queueInMainThread([menu, removeLegacyControls] {
+                removeLegacyControls();
+                Loader::get()->queueInMainThread(removeLegacyControls);
             });
         }
     }
