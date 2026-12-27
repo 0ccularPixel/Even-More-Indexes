@@ -642,6 +642,8 @@ namespace emi {
             list->setStencil(listStencil);
         }
         list->m_contentLayer->setPosition({0.f, 78.f});
+        list->m_contentLayer->setContentWidth(380.f);
+        list->m_contentLayer->setAnchorPoint({0.f, 0.f});
         list->m_contentLayer->setID("emi-index-scroll-content");
         list->m_contentLayer->setLayout(ScrollLayer::createDefaultListLayout(7.f));
 
@@ -649,6 +651,7 @@ namespace emi {
             auto row = CCNode::create();
             row->setAnchorPoint({0.f, 0.f});
             row->setContentSize({380.f, 26.f});
+            row->setPositionX(0.f);
             row->setID(fmt::format("emi-index-row-{}", i));
 
             // Keep labels on a plain node and interactive items in their own menu.
@@ -911,8 +914,8 @@ namespace emi {
             controls->addChild(edit);
 
             // Original UI used the loader atlas frame lookup, not a mod-resource lookup.
-            CCNode* deleteIcon = CCSprite::createWithSpriteFrameName("delete-button.png");
-            if (!deleteIcon) deleteIcon = CCSprite::createWithSpriteFrameName("delete-button");
+            // Vanilla delete button from GJ_GameSheet03-uhd.plist.
+            CCNode* deleteIcon = CCSprite::createWithSpriteFrameName("GJ_deleteBtn_001.png");
             auto remove = CCMenuItemExt::createSpriteExtra(deleteIcon, [this, i](auto) {
                 if (i >= sources.size()) return;
                 createQuickPopup(
@@ -989,6 +992,7 @@ namespace emi {
                 actions->setPosition({m_mainLayer->getContentWidth() - 48.f, 22.f});
                 actions->setLayout(RowLayout::create()->setGap(10.f));
                 // Original working loader-atlas lookup.
+                // Geode loader's Add Mod atlas frame from APISheet-uhd.plist.
                 CCNode* addIcon = CCSprite::createWithSpriteFrameName("geode.loader/add-mod-button.png");
                 auto add = CCMenuItemExt::createSpriteExtra(addIcon, [this](auto) {
                     auto editor = SourceEditorPopup::create(-1, [this] {
