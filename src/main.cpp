@@ -955,6 +955,11 @@ namespace emi {
         // content height after ScrollLayer::create otherwise leaves its
         // initial clipping offset stale until the first manual scroll.
         list->m_contentLayer->updateLayout();
+        // Apply the requested horizontal coordinate after ColumnLayout,
+        // since the layout pass overwrites child positions.
+        for (auto node : CCArrayExt<CCNode*>(list->m_contentLayer->getChildren())) {
+            if (node) node->setPositionX(175.f);
+        }
         m_mainLayer->addChild(list, 2);
         list->scrollToTop();
         m_list = list;
@@ -998,7 +1003,7 @@ namespace emi {
                 // they are independent buttons rather than a combined right-side group.
                 auto addMenu = CCMenu::create();
                 addMenu->setID("emi-index-add-menu");
-                addMenu->setPosition({m_mainLayer->getContentWidth() - 48.f, 22.f});
+                addMenu->setPosition({417.f, 7.f});
                 CCNode* addIcon = CCSprite::createWithSpriteFrameName("geode.loader/file-add.png");
                 auto add = CCMenuItemExt::createSpriteExtra(addIcon, [this](auto) {
                     auto editor = SourceEditorPopup::create(-1, [this] {
@@ -1007,20 +1012,20 @@ namespace emi {
                     if (editor) editor->show();
                 });
                 add->setID("emi-index-add");
-                add->setScale(.45f);
+                addIcon->setScale(.45f);
                 addMenu->addChild(add);
                 m_mainLayer->addChild(addMenu);
 
                 auto refreshMenu = CCMenu::create();
                 refreshMenu->setID("emi-index-refresh-menu");
-                refreshMenu->setPosition({48.f, 22.f});
+                refreshMenu->setPosition({5.f, 12.f});
                 CCNode* refreshIcon = CCSprite::createWithSpriteFrameName("GJ_updateBtn_001.png");
                 if (!refreshIcon) refreshIcon = CCSprite::createWithSpriteFrameName("GJ_reloadBtn_001.png");
                 auto reload = CCMenuItemExt::createSpriteExtra(refreshIcon, [this](auto) {
                     refresh();
                 });
                 reload->setID("emi-index-refresh");
-                reload->setScale(.4f);
+                refreshIcon->setScale(.4f);
                 refreshMenu->addChild(reload);
                 m_mainLayer->addChild(refreshMenu);
             }
