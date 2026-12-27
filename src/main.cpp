@@ -212,9 +212,14 @@ namespace emi {
         std::string line;
         if (!std::getline(input, line) || line != "#EMI_BACKUP_V1") return false;
         if (!std::getline(input, activeURL)) return false;
-        if (!std::getline(input, line) || line.rfind("enabled=", 0) != 0) return false;
+        if (!activeURL.empty()) {
+            auto normalizedActive = normalizeAPIBaseURL(activeURL);
+            if (normalizedActive.empty()) return false;
+            activeURL = normalizedActive;
+        }
+        if (!std::getline(input, line) || (line != "enabled=0" && line != "enabled=1")) return false;
         backupEnabled = line == "enabled=1";
-        if (!std::getline(input, line) || line.rfind("unverified=", 0) != 0) return false;
+        if (!std::getline(input, line) || (line != "unverified=0" && line != "unverified=1")) return false;
         backupUnverified = line == "unverified=1";
         std::unordered_set<std::string> seen;
         while (std::getline(input, line)) {
