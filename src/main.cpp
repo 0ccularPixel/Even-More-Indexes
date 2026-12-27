@@ -59,6 +59,8 @@ namespace emi {
         Mod::get()->setSavedValue("unverified-enabled", unverified);
     }
 
+    static void ensureOpenGeodeIndexSource();
+
     static void load() {
         std::istringstream in(Mod::get()->getSavedValue<std::string>("index-sources", ""));
         std::string line;
@@ -85,8 +87,8 @@ namespace emi {
         }
         if (sources.empty()) {
             sources.push_back({
-                "Open Geode Index",
-                "https://open-geode.ir",
+                "Geode Official",
+                "https://api.geode-sdk.org",
                 true
             });
         }
@@ -94,20 +96,31 @@ namespace emi {
         if (selected < 0 || selected >= static_cast<int>(sources.size())) selected = 0;
         enabled = Mod::get()->getSavedValue<bool>("even-more-enabled", false);
         unverified = Mod::get()->getSavedValue<bool>("unverified-enabled", false);
-        // The legacy Alt. Index toggle is now managed by EMI's source list.
-        // If the companion Alt. Index mod is installed, ensure its index exists
-        // in the list and disable its old independent routing toggle.
-        if (Loader::get()->isModLoaded("lil2kki.open-geode-index-2.2091")) {
-            auto exists = std::any_of(sources.begin(), sources.end(), [](IndexSource const& source) {
-                return source.apiURL == "https://open-geode.ir";
-            });
-            if (!exists) {
-                sources.insert(sources.begin(), {"Open Geode Index", "https://open-geode.ir", true, 0});
-                if (selected >= 0) ++selected;
-            }
-            Mod::get()->setSavedValue("alt-index-enabled", false);
-            save();
+        ensureOpenGeodeIndexSource();
+    }
+
+    static void ensureOpenGeodeIndexSource() {
+        if (!Loader::get()->isModLoaded("lil2kki.open-geode-index-2.2091")) return;
+
+        auto selectedURL = selected >= 0 && selected < static_cast<int>(sources.size())
+            ? sources[selected].apiURL : std::string{};
+        auto exists = std::find_if(sources.begin(), sources.end(), [](IndexSource const& source) {
+            return source.apiURL == "https://open-geode.ir";
+        });
+        if (exists == sources.end()) {
+            auto insertAt = std::find_if(sources.begin(), sources.end(),
+                [](IndexSource const& source) { return !source.pinned; });
+            auto position = static_cast<int>(std::distance(sources.begin(), insertAt));
+            sources.insert(insertAt, {"Open Geode Index", "https://open-geode.ir", true, position});
         }
+
+        if (!selectedURL.empty()) {
+            auto active = std::find_if(sources.begin(), sources.end(),
+                [&](IndexSource const& source) { return source.apiURL == selectedURL; });
+            if (active != sources.end()) selected = static_cast<int>(std::distance(sources.begin(), active));
+        }
+        Mod::get()->setSavedValue("alt-index-enabled", false);
+        save();
     }
 
     static bool parseDecimal(std::string_view input, unsigned long long maximum, unsigned long long& value) {
@@ -470,6 +483,7 @@ namespace emi {
         bool m_editMode = false;
         std::vector<TextInput*> m_editNames;
         std::vector<TextInput*> m_editURLs;
+        std::vector<IndexSource> m_editOriginal;
 
         void refresh() {
             save();
@@ -690,8 +704,10 @@ namespace emi {
             scroll->m_contentLayer->setID("emi-index-scroll-content");
             scroll->m_contentLayer->setLayout(ColumnLayout::create()->setGap(8.f)->setAxisReverse(true));
 
+            m_editOriginal = sources;
             for (size_t i = 0; i < sources.size(); ++i) {
                 auto row = CCNode::create();
+                row->setAnchorPoint({0.f, 0.f});
                 row->setContentSize({320.f, 76.f});
                 row->setID(fmt::format("emi-index-row-{}", i));
                 auto number = CCLabelBMFont::create(fmt::format("#{}", i + 1).c_str(), "goldFont.fnt");
@@ -701,24 +717,72 @@ namespace emi {
                 number->setPosition({4.f, 65.f});
                 row->addChild(number);
 
-                auto name = TextInput::create(285.f, "Display name");
+                auto name = TextInput::create(230.f, "Display name");
                 name->setID(fmt::format("emi-index-name-{}", i));
                 name->setLabel("Name:");
                 name->setMaxCharCount(64);
                 name->setString(sources[i].name);
-                name->setPosition({160.f, 47.f});
+                name->setPosition({125.f, 47.f});
                 row->addChild(name);
 
-                auto api = TextInput::create(285.f, "https://index.example.com");
+                auto api = TextInput::create(230.f, "https://index.example.com");
                 api->setID(fmt::format("emi-index-api-{}", i));
                 api->setLabel("API URL:");
                 api->setMaxCharCount(256);
                 api->setCommonFilter(CommonFilter::Text);
                 api->setString(sources[i].apiURL);
-                api->setPosition({160.f, 12.f});
+                api->setPosition({125.f, 12.f});
                 row->addChild(api);
                 m_editNames.push_back(name);
                 m_editURLs.push_back(api);
+
+                auto deleteIcon = CCSprite::createWithSpriteFrameName("delete-button.png");
+                if (!deleteIcon) deleteIcon = CCSprite::createWithSpriteFrameName("delete-button");
+                auto deleteButton = CCMenuItemExt::createSpriteExtra(deleteIcon, [this, i](auto) {
+                    if (i >= sources.size()) return;
+                    createQuickPopup(
+                        "Delete Index",
+                        fmt::format("Are you sure you want to delete \"{}\" from your index list?", sources[i].name),
+                        "Cancel", "Delete",
+                        [this, i](FLAlertLayer*, bool confirmed) {
+                            if (!confirmed || i >= sources.size()) return;
+                            for (size_t j = 0; j < sources.size(); ++j) {
+                                if (j == i) continue;
+                                if (j < m_editNames.size() && m_editNames[j]) {
+                                    sources[j].name = trim(m_editNames[j]->getString());
+                                    sources[j].apiURL = normalizeAPIBaseURL(m_editURLs[j]->getString());
+                                }
+                            }
+                            auto selectedURL = selected >= 0 && selected < static_cast<int>(sources.size())
+                                ? sources[selected].apiURL : std::string{};
+                            sources.erase(sources.begin() + static_cast<int>(i));
+                            if (sources.empty()) selected = 0;
+                            else {
+                                auto active = std::find_if(sources.begin(), sources.end(),
+                                    [&](IndexSource const& source) { return source.apiURL == selectedURL; });
+                                selected = active == sources.end()
+                                    ? std::min(static_cast<int>(i), static_cast<int>(sources.size()) - 1)
+                                    : static_cast<int>(std::distance(sources.begin(), active));
+                            }
+                            m_editNames.clear();
+                            m_editURLs.clear();
+                            if (m_list) {
+                                m_mainLayer->removeChild(m_list, true);
+                                m_list = nullptr;
+                            }
+                            beginEdit();
+                        }
+                    );
+                });
+                deleteButton->setID(fmt::format("emi-index-delete-{}", i));
+                deleteButton->setScale(.55f);
+                deleteButton->setPosition({290.f, 30.f});
+                auto deleteMenu = CCMenu::create();
+                deleteMenu->setPosition({0.f, 0.f});
+                deleteMenu->setID(fmt::format("emi-index-delete-menu-{}", i));
+                deleteMenu->addChild(deleteButton);
+                row->addChild(deleteMenu);
+
                 scroll->m_contentLayer->addChild(row);
             }
             scroll->m_contentLayer->updateLayout();
@@ -728,10 +792,12 @@ namespace emi {
         }
 
         void cancelEdit() {
+            sources = m_editOriginal;
             m_editMode = false;
             setTitle("Even More Indexes");
             m_editNames.clear();
             m_editURLs.clear();
+            m_editOriginal.clear();
             rebuildList();
             buildFooter();
         }
@@ -761,6 +827,7 @@ namespace emi {
             sources = std::move(updated);
             save();
             m_editMode = false;
+            m_editOriginal.clear();
             setTitle("Even More Indexes");
             m_editNames.clear();
             m_editURLs.clear();
@@ -791,19 +858,39 @@ namespace emi {
     };
 
     static void openManager() {
+        ensureOpenGeodeIndexSource();
         IndexManagerPopup::create()->show();
     }
 
     static void applySelectedIndex(std::string& url) {
-        constexpr std::string_view geodeAPI = "https://api.geode-sdk.org";
-        std::string endpoint;
+        constexpr std::string_view officialAPI = "https://api.geode-sdk.org";
+        constexpr std::string_view openGeodeAPI = "https://open-geode.ir";
+        std::string endpoint = std::string(officialAPI);
         if (enabled && selected >= 0 && selected < static_cast<int>(sources.size())) {
             endpoint = sources[selected].apiURL;
-        } else {
+        }
+
+        // Open Geode Index's own interceptor runs at Stub priority and can
+        // rewrite the host before EMI sees the request. Normalize both origins
+        // here so EMI remains the final authority for the selected index.
+        if (url.rfind(openGeodeAPI, 0) == 0) {
+            auto logoPrefix = std::string(openGeodeAPI) + "/mod.logo.php?id=";
+            auto updatesPath = std::string(openGeodeAPI) + "/mod.updates.php";
+            if (url.rfind(logoPrefix, 0) == 0 &&
+                endpoint != openGeodeAPI) {
+                auto id = url.substr(logoPrefix.size());
+                url = endpoint + "/v1/mods/" + id + "/logo";
+                return;
+            }
+            if (url.rfind(updatesPath, 0) == 0 && endpoint != openGeodeAPI) {
+                url = endpoint + "/v1/mods/updates";
+                return;
+            }
+            url.replace(0, openGeodeAPI.size(), endpoint);
             return;
         }
-        if (url.rfind(geodeAPI, 0) == 0) {
-            url.replace(0, geodeAPI.size(), endpoint);
+        if (url.rfind(officialAPI, 0) == 0) {
+            url.replace(0, officialAPI.size(), endpoint);
         }
     }
 
@@ -866,14 +953,14 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
             });
         toggle->setID("emi-indexes-enabled-toggle");
         toggle->toggle(emi::enabled);
-        toggle->setPosition({20.f, 70.f});
+        toggle->setPosition({20.f, 45.f});
         m_buttonMenu->addChild(toggle);
 
         auto manager = CCMenuItemExt::createSpriteExtra(
-            ButtonSprite::create("Indexes", "bigFont.fnt", "GJ_button_01.png", .35f),
+            ButtonSprite::create("Indexes", "bigFont.fnt", "GJ_button_01.png", .22f),
             [](auto) { emi::openManager(); });
         manager->setID("emi-indexes-entry");
-        manager->setPosition({50.f, 70.f});
+        manager->setPosition({53.f, 45.f});
         m_buttonMenu->addChild(manager);
 
         auto unv = CCMenuItemExt::createTogglerWithStandardSprites(.6f,
@@ -894,30 +981,35 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
         unvLabel->setID("emi-unverified-label");
         m_buttonMenu->addChild(unvLabel);
 
+        emi::ensureOpenGeodeIndexSource();
         if (Loader::get()->isModLoaded("lil2kki.open-geode-index-2.2091")) {
-            // Defer until the other FLAlertLayer::show hooks have added their
-            // controls. Match the actual toggle type and exact label, not just
-            // arbitrary nodes at nearby coordinates.
             auto menu = Ref(m_buttonMenu);
             auto removeLegacyControls = [menu] {
                 if (!menu) return;
-                std::vector<CCNode*> remove;
-                auto children = menu->getChildren();
-                for (auto node : CCArrayExt<CCNode*>(children)) {
-                    if (!node) continue;
-                    auto pos = node->getPosition();
-                    bool legacyToggle = typeinfo_cast<CCMenuItemToggler*>(node) &&
-                        std::abs(pos.x - 20.f) < 1.f && std::abs(pos.y - 45.f) < 1.f;
-                    auto label = typeinfo_cast<CCLabelBMFont*>(node);
-                    bool legacyLabel = label && label->getString() == "Alt. Index" &&
-                        std::abs(pos.x - 32.f) < 1.f && std::abs(pos.y - 45.f) < 1.f;
-                    if (legacyToggle || legacyLabel) remove.push_back(node);
-                }
-                for (auto node : remove) menu->removeChild(node, true);
+                std::function<void(CCNode*)> visit = [&](CCNode* parent) {
+                    if (!parent) return;
+                    std::vector<CCNode*> remove;
+                    for (auto node : CCArrayExt<CCNode*>(parent->getChildren())) {
+                        if (!node) continue;
+                        auto pos = node->getPosition();
+                        auto label = typeinfo_cast<CCLabelBMFont*>(node);
+                        bool legacyLabel = label && label->getString() == "Alt. Index";
+                        bool legacyToggle = typeinfo_cast<CCMenuItemToggler*>(node) &&
+                            node->getID() != "emi-indexes-enabled-toggle" &&
+                            std::abs(pos.x - 20.f) < 1.f && std::abs(pos.y - 45.f) < 1.f;
+                        if (legacyLabel || legacyToggle) remove.push_back(node);
+                        else visit(node);
+                    }
+                    for (auto node : remove) parent->removeChild(node, true);
+                };
+                visit(menu);
             };
-            Loader::get()->queueInMainThread([menu, removeLegacyControls] {
+            Loader::get()->queueInMainThread([removeLegacyControls] {
                 removeLegacyControls();
-                Loader::get()->queueInMainThread(removeLegacyControls);
+                Loader::get()->queueInMainThread([removeLegacyControls] {
+                    removeLegacyControls();
+                    Loader::get()->queueInMainThread(removeLegacyControls);
+                });
             });
         }
     }
@@ -941,6 +1033,6 @@ $on_mod(Loaded) {
             req.url(url);
             return ListenerResult::Propagate;
         },
-        Priority::Stub
+        Priority::VeryLate
     ).leak();
 }
