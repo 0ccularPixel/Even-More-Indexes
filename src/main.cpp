@@ -355,7 +355,7 @@ namespace emi {
             auto logo = LazySprite::create({48.f, 48.f}, false);
             if (!logo) return;
             logo->setAutoResize(true);
-            logo->setPosition({34.f, 45.f});
+            logo->setPosition({40.f, 52.f});
             Ref<CCLabelBMFont> fallbackRef = fallback;
             logo->setLoadCallback([logo, fallbackRef](Result<> result) {
                 if (result && fallbackRef) {
@@ -372,24 +372,24 @@ namespace emi {
             setTitle("Browse Indexes");
 
             auto intro = CCLabelBMFont::create(
-                "Discover indexes and add them to your list", "bigFont.fnt");
+                "Discover community indexes and subscribe to them", "bigFont.fnt");
             intro->setScale(.38f);
             intro->setOpacity(210);
-            intro->setPosition({190.f, 315.f});
+            intro->setPosition({215.f, 352.f});
             m_mainLayer->addChild(intro);
 
             auto section = CCLabelBMFont::create("FEATURED INDEXES", "goldFont.fnt");
             section->setScale(.42f);
             section->setAnchorPoint({0.f, .5f});
-            section->setPosition({20.f, 282.f});
+            section->setPosition({22.f, 319.f});
             m_mainLayer->addChild(section);
 
-            auto list = ScrollLayer::create(CCSize{344.f, 200.f}, true, true);
-            list->setPosition({190.f, 135.f});
+            auto list = ScrollLayer::create(CCSize{394.f, 232.f}, true, true);
+            list->setPosition({215.f, 167.f});
             list->setID("emi-browse-scroll-frame");
             list->m_contentLayer->setPosition({0.f, 0.f});
             list->m_contentLayer->setID("emi-browse-scroll-content");
-            list->m_contentLayer->setLayout(ColumnLayout::create()->setGap(9.f)->setAxisReverse(true));
+            list->m_contentLayer->setLayout(ColumnLayout::create()->setGap(8.f)->setAxisReverse(true));
 
             static FeaturedIndex const featured[] = {
                 {
@@ -412,17 +412,17 @@ namespace emi {
             for (auto const& entry : featured) {
                 auto row = CCNode::create();
                 row->setAnchorPoint({0.f, 0.f});
-                row->setContentSize({344.f, 91.f});
+                row->setContentSize({394.f, 104.f});
                 row->setID(fmt::format("emi-browse-entry-{}", entry.name));
 
-                auto panel = CCLayerColor::create({24, 30, 48, 205}, 344.f, 91.f);
+                auto panel = CCLayerColor::create({35, 29, 44, 230}, 394.f, 104.f);
                 panel->setPosition({0.f, 0.f});
                 row->addChild(panel);
 
                 auto fallback = CCLabelBMFont::create("n/a", "bigFont.fnt");
                 fallback->setScale(.43f);
                 fallback->setOpacity(128);
-                fallback->setPosition({34.f, 45.f});
+                fallback->setPosition({40.f, 52.f});
                 fallback->setID("emi-browse-logo-fallback");
                 row->addChild(fallback, 2);
                 loadLogo(entry.logoURL, row, fallback);
@@ -431,35 +431,35 @@ namespace emi {
                 category->setScale(.31f);
                 category->setAnchorPoint({0.f, .5f});
                 category->setOpacity(205);
-                category->setPosition({70.f, 72.f});
+                category->setPosition({84.f, 83.f});
                 row->addChild(category);
 
                 auto name = CCLabelBMFont::create(entry.name, "bigFont.fnt");
                 name->setScale(.48f);
                 name->setAnchorPoint({0.f, .5f});
-                name->setPosition({70.f, 55.f});
+                name->setPosition({84.f, 63.f});
                 row->addChild(name);
 
                 auto descriptionText = std::string(entry.description);
-                if (descriptionText.size() > 58) descriptionText = descriptionText.substr(0, 55) + "...";
+                if (descriptionText.size() > 68) descriptionText = descriptionText.substr(0, 65) + "...";
                 auto description = CCLabelBMFont::create(descriptionText.c_str(), "bigFont.fnt");
                 description->setScale(.34f);
                 description->setAnchorPoint({0.f, .5f});
                 description->setOpacity(215);
-                description->setPosition({70.f, 35.f});
+                description->setPosition({84.f, 42.f});
                 row->addChild(description);
 
                 auto endpoint = CCLabelBMFont::create(entry.url, "chatFont.fnt");
                 endpoint->setScale(.28f);
                 endpoint->setAnchorPoint({0.f, .5f});
                 endpoint->setOpacity(145);
-                endpoint->setPosition({70.f, 16.f});
+                endpoint->setPosition({84.f, 20.f});
                 row->addChild(endpoint);
 
                 bool subscribed = sourceAlreadyExists(entry.url);
-                auto actionSprite = ButtonSprite::create(
-                    subscribed ? "Added" : "Subscribe",
-                    "goldFont.fnt", "GJ_button_01.png", .48f);
+                auto actionSprite = createGeodeButton(
+                    subscribed ? "Added" : "Subscribe", false,
+                    subscribed ? GeodeButtonSprite::Gray : GeodeButtonSprite::Install);
                 if (subscribed) actionSprite->setColor({170, 190, 170});
                 auto action = CCMenuItemExt::createSpriteExtra(actionSprite, [this, entry](auto) {
                     if (sourceAlreadyExists(entry.url)) {
@@ -480,10 +480,10 @@ namespace emi {
                     if (returnToManager) returnToManager();
                 });
                 action->setEnabled(!subscribed);
-                action->setPosition({294.f, 45.f});
+                action->setPosition({340.f, 52.f});
                 auto menu = CCMenu::create();
                 menu->setPosition({0.f, 0.f});
-                menu->setContentSize({344.f, 91.f});
+                menu->setContentSize({394.f, 104.f});
                 menu->addChild(action);
                 row->addChild(menu, 4);
                 std::string searchable = std::string(entry.name) + " " + entry.description + " " + entry.category + " " + entry.url;
@@ -497,7 +497,7 @@ namespace emi {
             search->setID("emi-browse-search");
             search->setMaxCharCount(64);
             search->setCommonFilter(CommonFilter::Text);
-            search->setPosition({190.f, 250.f});
+            search->setPosition({215.f, 283.f});
             search->setCallback([searchableRows, content = Ref<CCNode>(list->m_contentLayer)](std::string const& value) mutable {
                 auto query = value;
                 std::transform(query.begin(), query.end(), query.begin(),
@@ -513,14 +513,14 @@ namespace emi {
             m_mainLayer->addChild(list);
 
             auto close = CCMenuItemExt::createSpriteExtra(
-                ButtonSprite::create("Back", "goldFont.fnt", "GJ_button_01.png", .62f),
+                createGeodeButton("Back", false, GeodeButtonSprite::Default),
                 [this](auto) {
                     auto returnToManager = m_onReturn;
                     onClose(nullptr);
                     if (returnToManager) returnToManager();
                 });
             auto footer = CCMenu::create();
-            footer->setPosition({190.f, 19.f});
+            footer->setPosition({215.f, 22.f});
             footer->addChild(close);
             m_mainLayer->addChild(footer);
             return true;
@@ -544,8 +544,8 @@ namespace emi {
                 m_mainLayer->removeChild(m_list, true);
                 m_list = nullptr;
             }
-            auto list = ScrollLayer::create(CCSize{320.f, 170.f}, true, true);
-            list->setPosition({180.f, 149.f});
+            auto list = ScrollLayer::create(CCSize{380.f, 232.f}, true, true);
+            list->setPosition({210.f, 169.f});
             list->setID("emi-index-scroll-frame");
             list->m_contentLayer->setPosition({0.f, -63.f});
             list->m_contentLayer->setID("emi-index-scroll-content");
@@ -554,12 +554,12 @@ namespace emi {
             for (size_t i = 0; i < sources.size(); ++i) {
                 auto row = CCNode::create();
                 row->setAnchorPoint({0.f, 0.f});
-                row->setContentSize({320.f, 30.f});
+                row->setContentSize({380.f, 42.f});
                 row->setID(fmt::format("emi-index-row-{}", i));
                 auto controls = CCMenu::create();
                 controls->setAnchorPoint({0.f, 0.f});
                 controls->setPosition({0.f, 0.f});
-                controls->setContentSize({320.f, 30.f});
+                controls->setContentSize({380.f, 42.f});
                 controls->setID(fmt::format("emi-index-row-controls-{}", i));
                 row->addChild(controls);
 
@@ -571,16 +571,16 @@ namespace emi {
                         rebuildList();
                     });
                 check->toggle(static_cast<int>(i) == selected);
-                check->setPosition({12.f, 15.f});
+                check->setPosition({15.f, 21.f});
                 controls->addChild(check);
 
                 auto displayName = sources[i].name;
                 if (displayName.size() > 23) displayName = displayName.substr(0, 20) + "...";
                 auto label = CCLabelBMFont::create(displayName.c_str(), "bigFont.fnt");
                 label->setID(fmt::format("emi-index-name-{}", i));
-                label->setScale(.36f);
+                label->setScale(.42f);
                 label->setAnchorPoint({0.f, .5f});
-                label->setPosition({28.f, 15.f});
+                label->setPosition({34.f, 21.f});
                 if (static_cast<int>(i) == selected) label->setColor({160, 220, 255});
                 row->addChild(label);
 
@@ -618,7 +618,7 @@ namespace emi {
                 });
                 pin->setID(fmt::format("emi-index-pin-{}", i));
                 pin->setScale(.43f);
-                pin->setPosition({218.f, 15.f});
+                pin->setPosition({258.f, 21.f});
                 controls->addChild(pin);
 
                 auto upIcon = CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
@@ -634,7 +634,7 @@ namespace emi {
                 up->setID(fmt::format("emi-index-up-{}", i));
                 up->setScale(.34f);
                 up->setEnabled(i > 0 && sources[i].pinned == sources[i - 1].pinned);
-                up->setPosition({239.f, 15.f});
+                up->setPosition({282.f, 21.f});
                 controls->addChild(up);
 
                 auto downIcon = CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
@@ -650,7 +650,7 @@ namespace emi {
                 down->setID(fmt::format("emi-index-down-{}", i));
                 down->setScale(.34f);
                 down->setEnabled(i + 1 < sources.size() && sources[i].pinned == sources[i + 1].pinned);
-                down->setPosition({258.f, 15.f});
+                down->setPosition({304.f, 21.f});
                 controls->addChild(down);
 
                 auto editLabel = CCLabelBMFont::create("E", "goldFont.fnt");
@@ -661,7 +661,7 @@ namespace emi {
                     if (popup) { onClose(nullptr); popup->show(); }
                 });
                 edit->setID(fmt::format("emi-index-edit-{}", i));
-                edit->setPosition({283.f, 15.f});
+                edit->setPosition({333.f, 21.f});
                 controls->addChild(edit);
 
                 auto deleteIcon = CCSprite::createWithSpriteFrameName("delete-button.png");
@@ -692,7 +692,7 @@ namespace emi {
                         });
                 });
                 remove->setID(fmt::format("emi-index-delete-{}", i));
-                remove->setPosition({306.f, 15.f});
+                remove->setPosition({359.f, 21.f});
                 controls->addChild(remove);
                 list->m_contentLayer->addChild(row);
             }
@@ -704,13 +704,13 @@ namespace emi {
         void buildFooter() {
             auto footer = CCMenu::create();
             footer->setID("emi-index-manager-footer");
-            footer->setPosition({180.f, 22.f});
+            footer->setPosition({210.f, 25.f});
             footer->setLayout(RowLayout::create()->setGap(12.f));
             footer->addChild(CCMenuItemExt::createSpriteExtra(
-                ButtonSprite::create("Close", "goldFont.fnt", "GJ_button_01.png", .6f),
+                createGeodeButton("Close", false, GeodeButtonSprite::Default),
                 [this](auto) { onClose(nullptr); }));
             footer->addChild(CCMenuItemExt::createSpriteExtra(
-                ButtonSprite::create("Browse", "goldFont.fnt", "GJ_button_01.png", .6f),
+                createGeodeButton("Browse", false, GeodeButtonSprite::Default),
                 [this](auto) { onClose(nullptr); BrowseIndexesPopup::create([] { IndexManagerPopup::create()->show(); })->show(); }));
             footer->updateLayout();
             m_mainLayer->addChild(footer);
@@ -735,7 +735,7 @@ namespace emi {
                 add->setScale(.72f);
             }
             add->setID("emi-index-manual-add");
-            add->setPosition({340.f, 260.f});
+            add->setPosition({395.f, 315.f});
             auto corner = CCMenu::create();
             corner->setPosition({0.f, 0.f});
             corner->addChild(add);
