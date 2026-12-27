@@ -7,6 +7,7 @@
 #include <Geode/utils/async.hpp>
 #include <Geode/utils/general.hpp>
 #include <Geode/modify/FLAlertLayer.hpp>
+#include <Geode/modify/ModsLayer.hpp>
 
 #include <algorithm>
 #include <chrono>
@@ -1581,9 +1582,17 @@ namespace emi {
         }
     };
 
-    static void openManager() {
+    static void openManager(CCNode* refreshOwner = nullptr) {
         ensureOpenGeodeIndexSource();
-        IndexManagerPopup::create()->show();
+        auto popup = IndexManagerPopup::create();
+        if (!popup) return;
+        if (refreshOwner) {
+            popup->addCleanupCallback([owner = Ref(refreshOwner)] {
+                if (!owner) return;
+                if (auto reload = typeinfo_cast<CCMenuItem*>(owner->querySelector("right-actions-menu > reload-button"))) reload->activate();
+            });
+        }
+        popup->show();
     }
 
     static void applySelectedIndex(std::string& url) {
@@ -1705,37 +1714,6 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
         unvLabel->setID("emi-unverified-label");
         m_buttonMenu->addChild(unvLabel);
 
-        emi::ensureOpenGeodeIndexSource();
-        if (Loader::get()->isModLoaded("lil2kki.open-geode-index-2.2091")) {
-            auto menu = Ref(m_buttonMenu);
-            auto removeLegacyControls = [menu] {
-                if (!menu) return;
-                std::function<void(CCNode*)> visit = [&](CCNode* parent) {
-                    if (!parent) return;
-                    std::vector<CCNode*> remove;
-                    for (auto node : CCArrayExt<CCNode*>(parent->getChildren())) {
-                        if (!node) continue;
-                        auto pos = node->getPosition();
-                        auto label = typeinfo_cast<CCLabelBMFont*>(node);
-                        bool legacyLabel = label && std::string(label->getString()) == "Alt. Index";
-                        bool legacyToggle = typeinfo_cast<CCMenuItemToggler*>(node) &&
-                            node->getID() != "emi-indexes-enabled-toggle" &&
-                            std::abs(pos.x - 20.f) < 1.f && std::abs(pos.y - 45.f) < 1.f;
-                        if (legacyLabel || legacyToggle) remove.push_back(node);
-                        else visit(node);
-                    }
-                    for (auto node : remove) parent->removeChild(node, true);
-                };
-                visit(menu);
-            };
-            Loader::get()->queueInMainThread([removeLegacyControls] {
-                removeLegacyControls();
-                Loader::get()->queueInMainThread([removeLegacyControls] {
-                    removeLegacyControls();
-                    Loader::get()->queueInMainThread(removeLegacyControls);
-                });
-            });
-        }
     }
 
     void show() {
@@ -1746,6 +1724,22 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
     }
 };
 
+class $modify(EvenMoreIndexesModsLayerHook, ModsLayer) {
+    void onEnter() {
+        ModsLayer::onEnter();
+        if (!Mod::get()->getSettingValue<bool>("quick-access-button")) return;
+        auto menu = typeinfo_cast<CCMenu*>(this->querySelector("right-actions-menu"));
+        auto reload = typeinfo_cast<CCMenuItem*>(this->querySelector("right-actions-menu > reload-button"));
+        if (!menu || !reload || menu->getChildByID("emi-mods-layer-entry")) return;
+        auto icon = CCSprite::createWithSpriteFrameName("GJ_optionsBtn_001.png");
+        auto entry = CCMenuItemExt::createSpriteExtra(icon, [this](auto) { emi::openManager(this); });
+        entry->setID("emi-mods-layer-entry");
+        if (icon) icon->setScale(.58f);
+        entry->m_scaleMultiplier = 1.2f;
+        entry->setPosition(reload->getPosition() + ccp(0.f, 34.f));
+        menu->addChild(entry);
+    }
+}
 $on_mod(Loaded) {
     emi::load();
     web::WebRequestInterceptEvent().listen(
