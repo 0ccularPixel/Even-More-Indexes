@@ -1012,7 +1012,9 @@ namespace emi {
                     if (editor) editor->show();
                 });
                 add->setID("emi-index-add");
-                addIcon->setScale(.45f);
+                // Keep the menu item at its base scale so the press animation can
+                // return cleanly; apply the visual size to the icon itself.
+                addIcon->setScale(1.35f);
                 addMenu->addChild(add);
                 m_mainLayer->addChild(addMenu);
 
@@ -1025,7 +1027,9 @@ namespace emi {
                     refresh();
                 });
                 reload->setID("emi-index-refresh");
-                refreshIcon->setScale(.4f);
+                // Keep the menu item at its base scale so the press animation can
+                // return cleanly; apply the visual size to the icon itself.
+                refreshIcon->setScale(1.06f);
                 refreshMenu->addChild(reload);
                 m_mainLayer->addChild(refreshMenu);
             }
