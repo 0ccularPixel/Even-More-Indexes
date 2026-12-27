@@ -616,18 +616,23 @@ namespace emi {
         // ScrollLayer's CCRect overload treats the rectangle as the frame's
         // geometry, while the size overload creates a clean local clipping frame.
         // Position that frame explicitly in the popup's coordinate space.
-        auto listBackground = CCScale9Sprite::createWithSpriteFrameName("GJ_square01.png");
+        auto listBackground = NineSlice::create("GJ_square01.png");
         if (listBackground) {
             listBackground->setContentSize({380.f, 170.f});
             listBackground->setPosition({210.f, 149.f});
             listBackground->setColor({92, 64, 43});
-            listBackground->setOpacity(230);
+            listBackground->setOpacity(235);
             listBackground->setID("emi-index-scroll-background");
             m_mainLayer->addChild(listBackground, -1);
         }
         auto list = ScrollLayer::create(CCSize{380.f, 170.f}, true, true);
         list->setPosition({210.f, 149.f});
         list->setID("emi-index-scroll-frame");
+        auto listStencil = NineSlice::create("GJ_square01.png");
+        if (listStencil) {
+            listStencil->setContentSize({380.f, 170.f});
+            list->setStencil(listStencil);
+        }
         list->m_contentLayer->setPosition({0.f, 111.f});
         list->m_contentLayer->setID("emi-index-scroll-content");
         list->m_contentLayer->setLayout(ScrollLayer::createDefaultListLayout(7.f));
