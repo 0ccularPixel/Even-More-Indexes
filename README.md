@@ -12,6 +12,10 @@ A multi-source index manager for Geode's native mod browser. Add compatible inde
 - Independently control custom indexes and unverified mods.
 - Check API health, show connection status, and configure timeout/visibility.
 - Open manager help and mod settings in-game.
+- Copy the active API URL directly to the system clipboard.
+- Export a portable clipboard backup containing sources, pin order, selected source, and filter toggles; restore by merging or replacing.
+- Add Geode Official and Open Geode Index from built-in presets.
+- Bulk-edit multiple source names and API origins in one pass.
 - Automatically add Open Geode Index when its companion mod is installed.
 
 ## Install
