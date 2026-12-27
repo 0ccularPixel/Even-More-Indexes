@@ -1355,141 +1355,39 @@ namespace emi {
         }
 
         void buildFooter() {
-            if (m_footer) {
-                m_mainLayer->removeChild(m_footer, true);
-                m_footer = nullptr;
+            if (m_footer) { m_mainLayer->removeChild(m_footer, true); m_footer = nullptr; }
+            for (auto id : {"emi-index-add-menu", "emi-index-refresh-menu", "emi-index-settings-menu", "emi-index-info-menu", "emi-index-tools-menu", "emi-index-import-menu", "emi-index-export-menu", "emi-index-bulk-menu"}) {
+                if (auto node = m_mainLayer->getChildByID(id)) m_mainLayer->removeChild(node, true);
             }
-            if (auto addMenu = m_mainLayer->getChildByID("emi-index-add-menu")) {
-                m_mainLayer->removeChild(addMenu, true);
-            }
-            if (auto refreshMenu = m_mainLayer->getChildByID("emi-index-refresh-menu")) {
-                m_mainLayer->removeChild(refreshMenu, true);
-            }
-            if (auto settingsMenu = m_mainLayer->getChildByID("emi-index-settings-menu")) {
-                m_mainLayer->removeChild(settingsMenu, true);
-            }
-            if (auto infoMenu = m_mainLayer->getChildByID("emi-index-info-menu")) {
-                m_mainLayer->removeChild(infoMenu, true);
-            }
-            if (auto toolsMenu = m_mainLayer->getChildByID("emi-index-tools-menu")) {
-                m_mainLayer->removeChild(toolsMenu, true);
-            }
-            if (auto bulkMenu = m_mainLayer->getChildByID("emi-index-bulk-menu")) {
-                m_mainLayer->removeChild(bulkMenu, true);
-            }
-            auto footer = CCMenu::create();
-            footer->setID("emi-index-manager-footer");
-            footer->setPosition({m_mainLayer->getContentWidth() / 2.f, 22.f});
-            footer->setLayout(RowLayout::create()->setGap(12.f));
+            auto footer = CCMenu::create(); footer->setID("emi-index-manager-footer"); footer->setPosition({m_mainLayer->getContentWidth() / 2.f, 22.f}); m_mainLayer->addChild(footer); m_footer = footer;
             if (m_editMode) {
-                footer->addChild(CCMenuItemExt::createSpriteExtra(
-                    ButtonSprite::create("Cancel", "goldFont.fnt", "GJ_button_01.png", .6f),
-                    [this](auto) { cancelEdit(); }));
-                footer->addChild(CCMenuItemExt::createSpriteExtra(
-                    ButtonSprite::create("Save", "goldFont.fnt", "GJ_button_01.png", .6f),
-                    [this](auto) { saveEdits(); }));
-            } else {
-                // The popup's built-in close control is the only close button.
-                // Add and refresh are separate native icon buttons below.
+                footer->addChild(CCMenuItemExt::createSpriteExtra(ButtonSprite::create("Cancel", "goldFont.fnt", "GJ_button_01.png", .6f), [this](auto) { cancelEdit(); }));
+                footer->addChild(CCMenuItemExt::createSpriteExtra(ButtonSprite::create("Save", "goldFont.fnt", "GJ_button_01.png", .6f), [this](auto) { saveEdits(); }));
+                footer->updateLayout(); return;
             }
-            footer->updateLayout();
-            m_mainLayer->addChild(footer);
-            m_footer = footer;
-
-            if (!m_editMode) {
-                // Keep Add at the bottom-right and Refresh at the bottom-left;
-                // they are independent buttons rather than a combined right-side group.
-                auto bulkMenu = CCMenu::create();
-                bulkMenu->setID("emi-index-bulk-menu");
-                bulkMenu->setPosition({388.f, 7.f});
-                auto bulkIcon = CCSprite::createWithSpriteFrameName("GJ_editBtn_001.png");
-                auto bulk = CCMenuItemExt::createSpriteExtra(bulkIcon, [this](auto) {
-                    auto popup = BulkEditPopup::create([this] { refresh(); });
-                    if (popup) popup->show();
-                });
-                bulk->setID("emi-index-bulk-edit");
-                if (bulkIcon) bulkIcon->setScale(.34f);
-                bulk->m_scaleMultiplier = 1.25f;
-                bulkMenu->addChild(bulk);
-                m_mainLayer->addChild(bulkMenu);
-
-                auto addMenu = CCMenu::create();
-                addMenu->setID("emi-index-add-menu");
-                addMenu->setPosition({417.f, 7.f});
-                CCNode* addIcon = CCSprite::createWithSpriteFrameName("geode.loader/file-add.png");
-                auto add = CCMenuItemExt::createSpriteExtra(addIcon, [this](auto) {
-                    auto editor = SourceEditorPopup::create(-1, [this] {
-                        refresh();
-                    });
-                    if (editor) editor->show();
-                });
-                add->setID("emi-index-add");
-                // Keep the menu item at its base scale so the press animation can
-                // return cleanly; apply the visual size to the icon itself.
-                addIcon->setScale(1.35f);
-                add->m_scaleMultiplier = 1.32f;
-                addMenu->addChild(add);
-                m_mainLayer->addChild(addMenu);
-
-                auto refreshMenu = CCMenu::create();
-                refreshMenu->setID("emi-index-refresh-menu");
-                refreshMenu->setPosition({5.f, 12.f});
-                CCNode* refreshIcon = CCSprite::createWithSpriteFrameName("GJ_updateBtn_001.png");
-                if (!refreshIcon) refreshIcon = CCSprite::createWithSpriteFrameName("GJ_reloadBtn_001.png");
-                auto reload = CCMenuItemExt::createSpriteExtra(refreshIcon, [this](auto) {
-                    refresh();
-                });
-                reload->setID("emi-index-refresh");
-                // Keep the menu item at its base scale so the press animation can
-                // return cleanly; apply the visual size to the icon itself.
-                refreshIcon->setScale(1.06f);
-                reload->m_scaleMultiplier = 1.32f;
-                refreshMenu->addChild(reload);
-                m_mainLayer->addChild(refreshMenu);
-
-                auto settingsMenu = CCMenu::create();
-                settingsMenu->setID("emi-index-settings-menu");
-                settingsMenu->setPosition({22.f, 12.f});
-                auto settingsIcon = CCSprite::createWithSpriteFrameName("GJ_optionsBtn_001.png");
-                auto settings = CCMenuItemExt::createSpriteExtra(settingsIcon, [](auto) {
-                    openSettingsPopup(Mod::get());
-                });
-                settings->setID("emi-index-settings");
-                settingsIcon->setScale(1.f);
-                settings->m_scaleMultiplier = 1.32f;
-                settingsMenu->addChild(settings);
-                m_mainLayer->addChild(settingsMenu);
-
-                auto infoMenu = CCMenu::create();
-                infoMenu->setID("emi-index-info-menu");
-                infoMenu->setPosition({47.f, 24.f});
-                // Use the blue information glyph rather than the generic help icon.
-                auto infoIcon = CCSprite::createWithSpriteFrameName("GJ_infoBtn_001.png");
-                auto info = CCMenuItemExt::createSpriteExtra(infoIcon, [](auto) {
-                    auto popup = IndexInfoPopup::create();
-                    if (popup) popup->show();
-                });
-                info->setID("emi-index-info");
-                info->setScale(.39f);
-                info->m_scaleMultiplier = 1.25f;
-                infoMenu->addChild(info);
-                m_mainLayer->addChild(infoMenu);
-
-                auto toolsMenu = CCMenu::create();
-                toolsMenu->setID("emi-index-tools-menu");
-                toolsMenu->setPosition({76.f, 12.f});
-                auto toolsItem = CCMenuItemExt::createSpriteExtra(
-                    ButtonSprite::create("Tools", "goldFont.fnt", "GJ_button_01.png", .48f),
-                    [](auto) {
-                        auto popup = IndexToolsPopup::create();
-                        if (popup) popup->show();
-                    });
-                toolsItem->setID("emi-index-tools");
-                toolsMenu->addChild(toolsItem);
-                m_mainLayer->addChild(toolsMenu);
-            }
+            auto addMenu = CCMenu::create(); addMenu->setID("emi-index-add-menu"); addMenu->setPosition({417.f, 7.f});
+            auto addIcon = CCSprite::createWithSpriteFrameName("geode.loader/file-add.png");
+            auto add = CCMenuItemExt::createSpriteExtra(addIcon, [this](auto) { auto editor = SourceEditorPopup::create(-1, [this] { refresh(); }); if (editor) editor->show(); });
+            add->setID("emi-index-add"); if (addIcon) addIcon->setScale(1.35f); add->m_scaleMultiplier = 1.32f; addMenu->addChild(add); m_mainLayer->addChild(addMenu);
+            auto refreshMenu = CCMenu::create(); refreshMenu->setID("emi-index-refresh-menu"); refreshMenu->setPosition({5.f, 12.f});
+            auto refreshIcon = CCSprite::createWithSpriteFrameName("GJ_updateBtn_001.png"); if (!refreshIcon) refreshIcon = CCSprite::createWithSpriteFrameName("GJ_reloadBtn_001.png");
+            auto reload = CCMenuItemExt::createSpriteExtra(refreshIcon, [this](auto) { refresh(); }); reload->setID("emi-index-refresh"); if (refreshIcon) refreshIcon->setScale(1.06f); reload->m_scaleMultiplier = 1.32f; refreshMenu->addChild(reload); m_mainLayer->addChild(refreshMenu);
+            auto settingsMenu = CCMenu::create(); settingsMenu->setID("emi-index-settings-menu"); settingsMenu->setPosition({33.f, 12.f});
+            auto settingsIcon = CCSprite::createWithSpriteFrameName("GJ_optionsBtn_001.png"); auto settings = CCMenuItemExt::createSpriteExtra(settingsIcon, [](auto) { openSettingsPopup(Mod::get()); });
+            settings->setID("emi-index-settings"); if (settingsIcon) settingsIcon->setScale(1.f); settings->m_scaleMultiplier = 1.32f; settingsMenu->addChild(settings); m_mainLayer->addChild(settingsMenu);
+            auto infoMenu = CCMenu::create(); infoMenu->setID("emi-index-info-menu"); infoMenu->setPosition({369.f, 252.f});
+            auto infoIcon = CCSprite::createWithSpriteFrameName("GJ_infoBtn_001.png"); auto info = CCMenuItemExt::createSpriteExtra(infoIcon, [](auto) { auto popup = IndexInfoPopup::create(); if (popup) popup->show(); });
+            info->setID("emi-index-info"); info->setScale(.39f); info->m_scaleMultiplier = 1.25f; infoMenu->addChild(info); m_mainLayer->addChild(infoMenu);
+            auto toolsMenu = CCMenu::create(); toolsMenu->setID("emi-index-tools-menu"); toolsMenu->setPosition({303.f, -5.f});
+            auto toolsIcon = CCSprite::createWithSpriteFrameName("GJ_creatorBtn_001.png"); auto tools = CCMenuItemExt::createSpriteExtra(toolsIcon, [](auto) { auto popup = IndexToolsPopup::create(); if (popup) popup->show(); });
+            tools->setID("emi-index-tools"); if (toolsIcon) toolsIcon->setScale(.43f); tools->m_scaleMultiplier = 1.2f; toolsMenu->addChild(tools); m_mainLayer->addChild(toolsMenu);
+            auto importMenu = CCMenu::create(); importMenu->setID("emi-index-import-menu"); importMenu->setPosition({350.f, 7.f});
+            auto importIcon = CCSprite::createWithSpriteFrameName("GJ_importBtn_001.png"); auto importItem = CCMenuItemExt::createSpriteExtra(importIcon, [](auto) { addSourceFromClipboard(); });
+            importItem->setID("emi-index-import"); if (importIcon) importIcon->setScale(.48f); importItem->m_scaleMultiplier = 1.2f; importMenu->addChild(importItem); m_mainLayer->addChild(importMenu);
+            auto exportMenu = CCMenu::create(); exportMenu->setID("emi-index-export-menu"); exportMenu->setPosition({384.f, 7.f});
+            auto exportIcon = CCSprite::createWithSpriteFrameName("GJ_exportBtn_001.png"); auto exportItem = CCMenuItemExt::createSpriteExtra(exportIcon, [](auto) { exportBackup(); });
+            exportItem->setID("emi-index-export"); if (exportIcon) exportIcon->setScale(.48f); exportItem->m_scaleMultiplier = 1.2f; exportMenu->addChild(exportItem); m_mainLayer->addChild(exportMenu);
         }
-
         void beginEdit(bool takeSnapshot = true) {
             m_editMode = true;
             setTitle("Edit Indexes");
@@ -1773,28 +1671,8 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
     void setupForFiltersPopup() {
         addCleanupCallback([parent = Ref(this->getParent())] {
             if (!parent) return;
-            if (auto reload = typeinfo_cast<CCMenuItem*>(parent->querySelector(
-                "right-actions-menu > reload-button"
-            ))) reload->activate();
+            if (auto reload = typeinfo_cast<CCMenuItem*>(parent->querySelector("right-actions-menu > reload-button"))) reload->activate();
         });
-
-        auto toggle = CCMenuItemExt::createTogglerWithStandardSprites(.6f,
-            [](CCMenuItemToggler* item) {
-                emi::enabled = !emi::enabled;
-                emi::save();
-            });
-        toggle->setID("emi-indexes-enabled-toggle");
-        toggle->toggle(emi::enabled);
-        toggle->setPosition({20.f, 45.f});
-        m_buttonMenu->addChild(toggle);
-
-        auto customLabel = CCLabelBMFont::create("Custom", "bigFont.fnt");
-        customLabel->setID("emi-indexes-custom-label");
-        customLabel->setScale(.4f);
-        customLabel->setAnchorPoint({0.f, .5f});
-        customLabel->setPosition({32.f, 45.f});
-        m_buttonMenu->addChild(customLabel);
-
         auto settingsIcon = CCSprite::createWithSpriteFrameName("GJ_optionsBtn_001.png");
         auto settings = CCMenuItemExt::createSpriteExtra(
             settingsIcon,
