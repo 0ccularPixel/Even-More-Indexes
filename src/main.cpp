@@ -676,6 +676,7 @@ namespace emi {
 
         void beginEdit() {
             m_editMode = true;
+            setTitle("Edit Indexes");
             m_editNames.clear();
             m_editURLs.clear();
             if (m_list) {
@@ -728,6 +729,7 @@ namespace emi {
 
         void cancelEdit() {
             m_editMode = false;
+            setTitle("Even More Indexes");
             m_editNames.clear();
             m_editURLs.clear();
             rebuildList();
@@ -759,6 +761,7 @@ namespace emi {
             sources = std::move(updated);
             save();
             m_editMode = false;
+            setTitle("Even More Indexes");
             m_editNames.clear();
             m_editURLs.clear();
             rebuildList();
