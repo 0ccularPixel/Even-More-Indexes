@@ -1072,7 +1072,7 @@ namespace emi {
 
                 auto infoMenu = CCMenu::create();
                 infoMenu->setID("emi-index-info-menu");
-                infoMenu->setPosition({400.f, 250.f});
+                infoMenu->setPosition({370.f, 250.f});
                 auto infoIcon = CCSprite::createWithSpriteFrameName("GJ_infoBtn_001.png");
                 if (!infoIcon) infoIcon = CCSprite::createWithSpriteFrameName("GJ_helpBtn_001.png");
                 auto info = CCMenuItemExt::createSpriteExtra(infoIcon, [](auto) {
