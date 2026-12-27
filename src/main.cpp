@@ -484,9 +484,20 @@ namespace emi {
                 }
                 priority = static_cast<int>(parsedPriority);
             }
-            priority = std::clamp(priority, 1, static_cast<int>(sources.size()) + (m_editIndex < 0 ? 1 : 0));
+            int pinnedCount = static_cast<int>(std::count_if(
+                sources.begin(), sources.end(),
+                [](IndexSource const& item) { return item.pinned; }
+            ));
+            bool editingPinned = m_editIndex >= 0 &&
+                m_editIndex < static_cast<int>(sources.size()) &&
+                sources[m_editIndex].pinned;
+            int minPriority = editingPinned ? 1 : pinnedCount + 1;
+            int maxPriority = static_cast<int>(sources.size()) + (m_editIndex < 0 ? 1 : 0);
+            priority = std::clamp(priority, minPriority, std::max(minPriority, maxPriority));
 
             if (m_editIndex >= 0 && m_editIndex < static_cast<int>(sources.size())) {
+                auto previousURL = sources[m_editIndex].apiURL;
+                if (previousURL != apiURL) healthReports.erase(previousURL);
                 sources[m_editIndex].name = name;
                 sources[m_editIndex].apiURL = apiURL;
                 auto source = sources[m_editIndex];
@@ -1428,7 +1439,7 @@ namespace emi {
             pin->setPosition({231.f, 13.f});
             controls->addChild(pin);
 
-            bool canMoveUp = i > 0;
+            bool canMoveUp = i > 0 && sources[i].pinned == sources[i - 1].pinned;
             auto upIcon = CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
             if (upIcon) {
                 upIcon->setRotation(90.f);
@@ -1440,7 +1451,7 @@ namespace emi {
             auto up = CCMenuItemExt::createSpriteExtra(
                 upIcon,
                 [this, i](auto) {
-                if (i == 0 || i >= sources.size()) return;
+                if (i == 0 || i >= sources.size() || sources[i].pinned != sources[i - 1].pinned) return;
                 std::swap(sources[i], sources[i - 1]);
                 if (selected == static_cast<int>(i)) --selected;
                 else if (selected == static_cast<int>(i - 1)) ++selected;
@@ -1453,7 +1464,7 @@ namespace emi {
             up->setPosition({282.f, 13.f});
             controls->addChild(up);
 
-            bool canMoveDown = i + 1 < sources.size() && !(sources[i].pinned && !sources[i + 1].pinned);
+            bool canMoveDown = i + 1 < sources.size() && sources[i].pinned == sources[i + 1].pinned;
             auto downIcon = CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
             if (downIcon) {
                 downIcon->setRotation(-90.f);
@@ -1465,7 +1476,7 @@ namespace emi {
             auto down = CCMenuItemExt::createSpriteExtra(
                 downIcon,
                 [this, i](auto) {
-                if (i + 1 >= sources.size() || i >= sources.size()) return;
+                if (i + 1 >= sources.size() || i >= sources.size() || sources[i].pinned != sources[i + 1].pinned) return;
                 std::swap(sources[i], sources[i + 1]);
                 if (selected == static_cast<int>(i)) ++selected;
                 else if (selected == static_cast<int>(i + 1)) --selected;
