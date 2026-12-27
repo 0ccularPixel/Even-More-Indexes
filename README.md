@@ -1,47 +1,82 @@
 # Even More Indexes
 
-Even More Indexes adds a multi-source index selector to Geode's native mod-browser Search Filters popup.
+A multi-source index manager for Geode's native mod browser. Add compatible index APIs, choose the active source, pin favourites, reorder priorities, and check connection health without replacing Geode's browser.
 
-**Target:** Geode 6.2.0 · Geometry Dash 2.2091
+**Targets:** Geode 6.2.0 · Geometry Dash 2.2091 · Windows, Android, macOS and iOS
 
-## Current implementation
+## Features
 
-- Adds an Even More Indexes toggle and manager shortcut above Alt. Index in Search Filters.
-- Keeps Even More Indexes and Alt. Index mutually exclusive, including repairing conflicting saved state on startup.
-- Keeps Unverified Mods independent.
-- Persists the source list, selected source, pin state, and filter toggles.
-- Adds API-compatible index endpoint sources with a display name and list priority.
-- Validates HTTPS API base URLs, including hostname labels and optional ports; rejects credentials, paths, query strings, fragments, malformed ports, and duplicate endpoints.
-- Parses numeric priorities without C++ exceptions for Android/cross-platform compatibility.
-- Builds Windows x64, Android arm64, macOS, and iOS packages through GitHub Actions using the Geode build action.
-- Supports editing individual sources, changing priority, pinning, selecting, and moving sources up or down.
-- Includes a scrollable source manager and a bulk editor with separate Name and API URL fields for every source.
-- Warns before discarding unsaved changes in the bulk editor and Add dialog.
-- Caps the saved source list at 32 entries and sanitizes invalid/duplicate persisted endpoints on load.
-- Refreshes the manager after row actions without stacking duplicate manager popups.
+- Manage up to 32 Geode-compatible index API origins.
+- Add, edit, remove, select, pin and reorder sources.
+- Preserve the active source and original order when pinning/unpinning.
+- Independently control custom indexes and unverified mods.
+- Check API health, show connection status, and configure timeout/visibility.
+- Open manager help and mod settings in-game.
+- Automatically add Open Geode Index when its companion mod is installed.
 
-**Linux:** Geode's official mod build action currently does not expose a Linux target, so this project cannot produce a native Linux `.geode` build through the supported toolchain. Linux users may still run Geometry Dash through compatibility layers, but that is not the same as a supported Linux Geode target.\n\n## Still required before release
+## Install
 
-- Verify source endpoint compatibility for list/search, mod details, versions, compatibility, logos, updates, and downloads. See [the API routing design](docs/INDEX_ADAPTERS.md).
-- Test the Open Geode Index special handling for unverified mods and update checks against the current server implementation.
-- Verify the filter-button placement across supported screen sizes and platforms.
-- Review the first GitHub Actions build results and fix any SDK/compiler diagnostics.
-- Install the generated Windows and Android packages in real Geode 6.2.0 environments and test the complete browser/install flow.
+Download the platform-matching `.geode` artifact from [GitHub Actions](https://github.com/0ccularPixel/Even-More-Indexes/actions/workflows/build.yml), extract it, and install the package with Geode.
 
-## Example test index
+## Use
 
-The companion [EMI Example Index](https://github.com/0ccularPixel/EMI-Example-Index) contains test entries for RDR Port and Quotes. It is a separate API service project; add its deployed HTTPS Worker URL to the source manager, not the GitHub repository URL.
+1. Open **Mods → Search Filters**.
+2. Enable **Custom** and open its settings icon.
+3. Add an index using its HTTPS API origin (for example, `https://index.example.com`).
+4. Select the source with its checkbox. Pinning keeps it above unpinned sources; arrows adjust order within the same group.
+5. Use **Unverified** independently when the selected index supports pending/unverified entries.
 
-## Important compatibility note
+Enter the API origin only—not a GitHub repository URL, website path, or individual API route. The server must implement Geode's compatible API endpoints. The included [EMI Example Index](https://github.com/0ccularPixel/EMI-Example-Index) is a test service.
 
-Sources are HTTPS origins for servers that already implement the Geode-compatible API. Even More Indexes redirects Geode's native API requests to the selected origin, following Open Geode Index's request-interception approach. A GitHub repository URL is not a valid source. The built-in Open Geode logo adapter is only applied when Open Geode Index is the active endpoint; custom endpoints retain their native logo routes.
+## Build from source
 
-## Install a CI build
+### Requirements
 
-After a successful run of [Build Geode Mod](https://github.com/0ccularPixel/Even-More-Indexes/actions/workflows/build.yml), open the run's **Artifacts** section and download the matching `Even-More-Indexes-*` artifact for Windows (`Win64`), Android (`Android64`), macOS (`MacOS`), or iOS (`iOS`). Extract the ZIP and install the included `.geode` file with Geode.
+- Git
+- [Geode CLI](https://geode-sdk.org/)
+- [Geode SDK 6.2.0](https://github.com/geode-sdk/geode) (or let the CLI/action resolve the version from `mod.json`)
+- CMake 3.21+ and a C++23-capable compiler/toolchain
 
-The installable `.geode` contains the compiled mod, its runtime metadata, and any packaged resources. It does not contain the GitHub repository's source code, documentation, or build configuration.
+### Windows (PowerShell)
 
-## Build
+```powershell
+git clone https://github.com/0ccularPixel/Even-More-Indexes.git
+cd Even-More-Indexes
 
-Set `GEODE_SDK` to your Geode 6.2.0 SDK directory, then configure and build with CMake.
+# Point this terminal at your Geode SDK checkout
+$env:GEODE_SDK = "C:\GeodeSDK"
+
+# Configure and build for the current Geode CLI profile/platform
+geode build
+```
+
+If your Geode CLI setup does not provide a build profile, configure CMake directly:
+
+```powershell
+cmake -S . -B build
+cmake --build build --config RelWithDebInfo
+```
+
+The project uses CMake's `setup_geode_mod` and requires `GEODE_SDK` to point to the SDK directory. The resulting `.geode` package is produced by the Geode build setup (typically under the build/output directory, depending on the CLI/toolchain).
+
+### Other platforms
+
+Use a platform-appropriate Geode CLI profile and toolchain. The GitHub Actions workflow builds **Win64**, **Android64**, **MacOS**, and **iOS** packages automatically on pushes to `main`. Linux is not currently included as a supported Geode build target in this workflow.
+
+### CI builds
+
+The workflow is in `.github/workflows/build.yml`. To build manually on GitHub, open **Actions → Build Geode Mod → Run workflow**. Each successful platform job uploads its own installable `.geode` artifact.
+
+## Compatibility notes
+
+- Built for Geode 6.2.0 and Geometry Dash 2.2091.
+- Index sources must expose the Geode-compatible API.
+- Open Geode-specific logo and update-route adaptation is only applied when Open Geode Index is the active source.
+- Health checks are lightweight requests to `/v1/mods?limit=1`; they are diagnostic, not a full validation of every endpoint.
+
+## Links
+
+- [Source code](https://github.com/0ccularPixel/Even-More-Indexes)
+- [Issues](https://github.com/0ccularPixel/Even-More-Indexes/issues)
+- [Example Index](https://github.com/0ccularPixel/EMI-Example-Index)
+- [Build workflow](https://github.com/0ccularPixel/Even-More-Indexes/actions/workflows/build.yml)
