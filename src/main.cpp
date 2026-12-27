@@ -674,7 +674,7 @@ namespace emi {
                 auto remove = CCMenuItemExt::createSpriteExtra(deleteDisplay, [this, i](auto) {
                     if (i >= sources.size()) return;
                     createQuickPopup("Delete Index",
-                        fmt::format("Are you sure you want to remove \"{}\" from your subscribed indexes?", sources[i].name),
+                        fmt::format("Are you sure you want to remove \"{}\" from your Indexes list?", sources[i].name),
                         "Cancel", "Delete",
                         [this, i](FLAlertLayer*, bool confirmed) {
                             if (!confirmed || i >= sources.size()) return;
