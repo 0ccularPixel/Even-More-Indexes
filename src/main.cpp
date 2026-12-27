@@ -334,151 +334,6 @@ namespace emi {
     };
 
 
-    class BulkEditPopup : public Popup {
-        std::vector<TextInput*> m_names;
-        std::vector<TextInput*> m_repos;
-        std::vector<IndexSource> m_original;
-        std::function<void()> m_onSaved;
-        bool m_allowClose = false;
-
-        bool init(std::function<void()> onSaved) {
-            if (!Popup::init(440.f, 300.f)) return false;
-            m_onSaved = std::move(onSaved);
-            m_original = sources;
-            setTitle("Edit Indexes");
-            auto center = m_mainLayer->getContentWidth() / 2.f;
-
-            auto scroll = ScrollLayer::create(CCSize{320.f, 170.f}, true, true);
-            scroll->setPosition({180.f, 149.f});
-            scroll->setID("emi-edit-scroll-frame");
-            scroll->m_contentLayer->setPosition({0.f, 111.f});
-            scroll->m_contentLayer->setID("emi-edit-scroll-content");
-            scroll->m_contentLayer->setLayout(
-                ColumnLayout::create()->setGap(8.f)->setAxisReverse(true)
-            );
-
-            for (size_t i = 0; i < sources.size(); ++i) {
-                auto row = CCNode::create();
-                row->setContentSize({390.f, 76.f});
-                row->setID(fmt::format("emi-edit-row-{}", i));
-
-                auto number = CCLabelBMFont::create(
-                    fmt::format("#{}", i + 1).c_str(), "goldFont.fnt"
-                );
-                number->setScale(.42f);
-                number->setAnchorPoint({0.f, .5f});
-                number->setPosition({4.f, 63.f});
-                row->addChild(number);
-
-                auto name = TextInput::create(365.f, "Display name");
-                name->setID(fmt::format("emi-edit-name-{}", i));
-                name->setLabel("Name:");
-                name->setMaxCharCount(64);
-                name->setString(sources[i].name);
-                name->setPosition({195.f, 48.f});
-                row->addChild(name);
-
-                auto apiURL = TextInput::create(365.f, "https://index.example.com");
-                apiURL->setID(fmt::format("emi-edit-api-{}", i));
-                apiURL->setLabel("API URL:");
-                apiURL->setMaxCharCount(256);
-                apiURL->setCommonFilter(CommonFilter::Text);
-                apiURL->setString(sources[i].apiURL);
-                apiURL->setPosition({195.f, 12.f});
-                row->addChild(apiURL);
-
-                m_names.push_back(name);
-                m_repos.push_back(apiURL);
-                scroll->m_contentLayer->addChild(row);
-            }
-            scroll->m_contentLayer->updateLayout();
-            m_mainLayer->addChild(scroll);
-
-            auto footer = CCMenu::create();
-            footer->setPosition({center, 27.f});
-            footer->setLayout(RowLayout::create()->setGap(14.f));
-            footer->addChild(CCMenuItemExt::createSpriteExtra(
-                ButtonSprite::create("Cancel", "goldFont.fnt", "GJ_button_01.png", .6f),
-                [this](auto) { onClose(nullptr); }
-            ));
-            footer->addChild(CCMenuItemExt::createSpriteExtra(
-                ButtonSprite::create("Save", "goldFont.fnt", "GJ_button_01.png", .6f),
-                [this](auto) { saveAll(); }
-            ));
-            footer->updateLayout();
-            m_mainLayer->addChild(footer);
-            return true;
-        }
-
-        void saveAll() {
-            std::vector<IndexSource> updated = sources;
-            std::unordered_set<std::string> seen;
-            for (size_t i = 0; i < updated.size(); ++i) {
-                auto name = trim(m_names[i]->getString());
-                auto apiURL = normalizeAPIBaseURL(m_repos[i]->getString());
-                auto key = apiURL;
-                std::transform(key.begin(), key.end(), key.begin(),
-                    [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-                if (name.empty() || name.size() > 64 || apiURL.empty()) {
-                    FLAlertLayer::create("Invalid Index", fmt::format("Index #{} needs a name and a valid HTTPS API base URL.", i + 1), "OK")->show();
-                    return;
-                }
-                if (!seen.insert(key).second) {
-                    FLAlertLayer::create("Duplicate Index", fmt::format("Index #{} uses an API endpoint that is already listed.", i + 1), "OK")->show();
-                    return;
-                }
-                updated[i].name = name;
-                updated[i].apiURL = apiURL;
-            }
-            sources = std::move(updated);
-            save();
-            m_allowClose = true;
-            Popup::onClose(nullptr);
-            if (m_onSaved) m_onSaved();
-        }
-
-        bool hasChanges() const {
-            if (m_names.size() != m_original.size() || m_repos.size() != m_original.size()) return true;
-            for (size_t i = 0; i < m_original.size(); ++i) {
-                if (m_names[i]->getString() != m_original[i].name ||
-                    m_repos[i]->getString() != m_original[i].apiURL) return true;
-            }
-            return false;
-        }
-
-        void onClose(CCObject* sender) override {
-            if (m_allowClose || m_names.empty()) {
-                Popup::onClose(sender);
-                return;
-            }
-            if (!hasChanges()) {
-                Popup::onClose(sender);
-                return;
-            }
-            createQuickPopup(
-                "Unsaved Changes",
-                "You have unsaved changes. Do you want to keep editing or discard them?",
-                "Keep Editing", "Discard",
-                [this](FLAlertLayer*, bool discard) {
-                    if (!discard) return;
-                    m_allowClose = true;
-                    Popup::onClose(nullptr);
-                }
-            );
-        }
-
-    public:
-        static BulkEditPopup* create(std::function<void()> onSaved) {
-            auto ret = new BulkEditPopup();
-            if (ret && ret->init(std::move(onSaved))) {
-                ret->autorelease();
-                return ret;
-            }
-            delete ret;
-            return nullptr;
-        }
-    };
-
     class IndexManagerPopup;
 
     class BrowseIndexesPopup : public Popup {
@@ -512,7 +367,7 @@ namespace emi {
                 name->setAnchorPoint({0.f, .5f});
                 name->setPosition({52.f, 47.f});
                 row->addChild(name);
-                auto description = CCLabelBMFont::create(entry.description, "chatFont.fnt");
+                auto description = CCLabelBMFont::create(entry.description, "bigFont.fnt");
                 description->setScale(.42f);
                 description->setAnchorPoint({0.f, .5f});
                 description->setPosition({52.f, 27.f});
@@ -534,8 +389,9 @@ namespace emi {
                     if (sources.size() == 1) selected = 0;
                     save();
                     FLAlertLayer::create("Subscribed", fmt::format("{} has been added to your index list.", entry.name), "OK")->show();
+                    auto returnToManager = m_onReturn;
                     onClose(nullptr);
-                    if (m_onReturn) m_onReturn();
+                    if (returnToManager) returnToManager();
                 });
                 action->setPosition({267.f, 33.f});
                 auto menu = CCMenu::create();
@@ -550,7 +406,7 @@ namespace emi {
 
             auto close = CCMenuItemExt::createSpriteExtra(
                 ButtonSprite::create("Close", "goldFont.fnt", "GJ_button_01.png", .6f),
-                [this](auto) { onClose(nullptr); if (m_onReturn) m_onReturn(); });
+                [this](auto) { auto returnToManager = m_onReturn; onClose(nullptr); if (returnToManager) returnToManager(); });
             auto footer = CCMenu::create();
             footer->setPosition({180.f, 25.f});
             footer->addChild(close);
