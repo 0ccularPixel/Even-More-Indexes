@@ -458,8 +458,8 @@ $on_mod(Loaded) {
             std::string url = req.getUrl().data();
             req.header("X-Upstream-Url", url);
             emi::applyUnverified(req, url);
-            // Custom GitHub catalog adaptation is implemented separately; do not
-            // rewrite API requests to arbitrary GitHub repository URLs.
+            // Custom GitHub catalog adaptation is not implemented yet. Never rewrite
+            // native API requests to arbitrary GitHub repository URLs.
             req.url(url);
             return ListenerResult::Propagate;
         },
