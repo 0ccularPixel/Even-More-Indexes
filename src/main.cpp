@@ -1149,7 +1149,7 @@ namespace emi {
         Ref<CCNode> rowRef = row;
         async::spawn(
             web::WebRequest().timeout(asp::Duration::fromSecs(10)).get(iconURL),
-            [rowRef](web::WebResponse response) {
+            [rowRef, iconURL = std::move(iconURL)](web::WebResponse response) {
                 if (!rowRef || !response.ok()) return;
                 auto const& bytes = response.data();
                 if (bytes.size() < 22) return;
@@ -1692,7 +1692,7 @@ namespace emi {
                     auto size = icon->getContentSize();
                     item->setContentSize({std::max(16.f, size.width * hitboxScale),
                                           std::max(16.f, size.height * hitboxScale)});
-                    icon->setPosition(item->getContentSize() / 2.f);
+                    icon->setPosition({item->getContentSize().width / 2.f, item->getContentSize().height / 2.f});
                 }
                 item->setPosition(position);
                 menu->addChild(item);
@@ -1732,7 +1732,7 @@ namespace emi {
                 importIcon->setScale(1.128f); // 2.35x the former .48 scale
                 auto size = importIcon->getContentSize();
                 importItem->setContentSize({std::max(28.f, size.width * 1.128f), std::max(28.f, size.height * 1.128f)});
-                importIcon->setPosition(importItem->getContentSize() / 2.f);
+                importIcon->setPosition({importItem->getContentSize().width / 2.f, importItem->getContentSize().height / 2.f});
             }
             importItem->setPosition({-6.f, 42.f});
             bottomRight->addChild(importItem);
@@ -1744,7 +1744,7 @@ namespace emi {
                 exportIcon->setScale(1.128f); // 2.35x the former .48 scale
                 auto size = exportIcon->getContentSize();
                 exportItem->setContentSize({std::max(28.f, size.width * 1.128f), std::max(28.f, size.height * 1.128f)});
-                exportIcon->setPosition(exportItem->getContentSize() / 2.f);
+                exportIcon->setPosition({exportItem->getContentSize().width / 2.f, exportItem->getContentSize().height / 2.f});
             }
             exportItem->setPosition({-6.f, 5.f});
             bottomRight->addChild(exportItem);
