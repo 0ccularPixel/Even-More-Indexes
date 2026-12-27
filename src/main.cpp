@@ -649,9 +649,9 @@ namespace emi {
 
         for (size_t i = 0; i < sources.size(); ++i) {
             auto row = CCNode::create();
-            row->setAnchorPoint({0.f, 0.f});
+            row->setAnchorPoint({0.5f, 0.f});
             row->setContentSize({380.f, 26.f});
-            row->setPositionX(0.f);
+            row->setPositionX(173.f);
             row->setID(fmt::format("emi-index-row-{}", i));
 
             // Keep labels on a plain node and interactive items in their own menu.
@@ -993,7 +993,7 @@ namespace emi {
                 actions->setLayout(RowLayout::create()->setGap(10.f));
                 // Original working loader-atlas lookup.
                 // Geode loader's Add Mod atlas frame from APISheet-uhd.plist.
-                CCNode* addIcon = CCSprite::createWithSpriteFrameName("geode.loader/add-mod-button.png");
+                CCNode* addIcon = CCSprite::createWithSpriteFrameName("geode.loader/file-add.png");
                 auto add = CCMenuItemExt::createSpriteExtra(addIcon, [this](auto) {
                     auto editor = SourceEditorPopup::create(-1, [this] {
                         refresh();
