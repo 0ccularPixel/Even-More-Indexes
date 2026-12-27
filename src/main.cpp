@@ -1239,7 +1239,7 @@ namespace emi {
                 auto width = image->getWidth();
                 auto height = image->getHeight();
                 auto iconDirectory = Mod::get()->getSaveDir() / "index-icons";
-                file::createDirectoryAll(iconDirectory);
+                (void)file::createDirectoryAll(iconDirectory);
                 auto iconPath = iconDirectory / fmt::format("{}.png", std::hash<std::string>{}(iconURL));
                 auto iconPathString = iconPath.string();
                 bool savedPNG = image->saveToFile(iconPathString.c_str());
@@ -1753,7 +1753,7 @@ namespace emi {
 
             auto addIcon = CCSprite::createWithSpriteFrameName("geode.loader/file-add.png");
             auto add = CCMenuItemExt::createSpriteExtra(addIcon, [this](auto) {
-                auto editor = SourceEditorPopup::create(-1, [this] { refresh(); });
+                auto editor = SourceEditorPopup::create(-1, [this] { this->refresh(); });
                 if (editor) editor->show();
             });
             add->setID("emi-index-add");
