@@ -1,0 +1,17 @@
+{
+  "geode": "6.1.0",
+  "gd": {
+    "win": "2.2091",
+    "android": "2.2091",
+    "mac": "2.2091",
+    "ios": "2.2091"
+  },
+  "id": "occularpixel.even-more-indexes",
+  "name": "Even More Indexes",
+  "version": "v1.0.0",
+  "developer": "OccularPixel",
+  "description": "Manage and switch between multiple custom Geode mod indexes from the native Search Filters menu.",
+  "links": {
+    "source": "https://github.com/0ccularPixel/Even-More-Indexes"
+  }
+}
