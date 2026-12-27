@@ -33,6 +33,8 @@ namespace emi {
         return value.substr(first, last - first + 1);
     }
 
+    static std::string normalizeGitHubRepo(std::string url);
+
     static void save() {
         std::ostringstream out;
         for (auto const& source : sources) {
