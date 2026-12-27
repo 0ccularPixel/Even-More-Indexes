@@ -15,11 +15,18 @@ Even More Indexes lets you manage and switch between multiple Geode-compatible m
 - **Add** — add another index.
 - **Refresh** — reload the list and check each index's connection.
 - **Settings** — configure health checks, status labels and request timeout.
-- **Info** — view the connection-status legend and control guide.
+- **Info** — view the connection-status legend, copy the active API URL, export/restore backups, and add built-in index presets.
+- **Bulk Edit** — edit the names and API origins of multiple sources together.
 - **Edit** — change an index's name, API origin or priority.
 - **Delete** — remove an index after confirmation.
 
 The **Unverified** toggle is independent of the Custom toggle. It only has an effect when the selected index supports unverified or pending mods.
+
+## Backups and presets
+
+Open **Info** to copy the active API URL, export a portable backup to the clipboard, or restore a backup. Restore validates the backup before showing a choice: **Merge** adds missing sources without changing the current active source, while **Replace** restores the saved source list, pin order, selected source, and EMI filter toggles. Backups use a versioned plain-text format, so they can be stored in a text file or transferred between devices.
+
+The Info panel also provides one-tap presets for **Geode Official** and **Open Geode Index**. The **Bulk Edit** icon beside Add opens a multi-source editor for changing several names and API origins together.
 
 ## Connection indicators
 
