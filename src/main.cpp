@@ -101,22 +101,17 @@ namespace emi {
             }
         }
         if (sources.empty()) {
-            sources.push_back({
-                "Geode Official",
-                "https://api.geode-sdk.org",
-                true
-            });
+            sources.push_back({"Geode Official", "https://api.geode-sdk.org", true, -1});
+            selected = 0;
         }
         selected = Mod::get()->getSavedValue<int>("selected-source", 0);
         if (selected < 0 || selected >= static_cast<int>(sources.size())) selected = 0;
-        enabled = Mod::get()->getSavedValue<bool>("even-more-enabled", false);
+        enabled = true;
         unverified = Mod::get()->getSavedValue<bool>("unverified-enabled", false);
         ensureOpenGeodeIndexSource();
     }
 
     static void ensureOpenGeodeIndexSource() {
-        if (!Loader::get()->isModInstalled("lil2kki.open-geode-index-2.2091")) return;
-
         auto selectedURL = selected >= 0 && selected < static_cast<int>(sources.size())
             ? sources[selected].apiURL : std::string{};
         auto exists = std::find_if(sources.begin(), sources.end(), [](IndexSource const& source) {
@@ -133,9 +128,6 @@ namespace emi {
             auto active = std::find_if(sources.begin(), sources.end(),
                 [&](IndexSource const& source) { return source.apiURL == selectedURL; });
             if (active != sources.end()) selected = static_cast<int>(std::distance(sources.begin(), active));
-        }
-        if (auto ogi = Loader::get()->getLoadedMod("lil2kki.open-geode-index-2.2091")) {
-            ogi->setSavedValue("alt-index-enabled", false);
         }
         save();
     }
@@ -555,270 +547,10 @@ namespace emi {
     };
 
 
-    class BulkEditPopup : public Popup {
-        std::vector<TextInput*> m_names;
-        std::vector<TextInput*> m_repos;
-        std::vector<IndexSource> m_original;
-        std::function<void()> m_onSaved;
-        bool m_allowClose = false;
-
-        bool init(std::function<void()> onSaved) {
-            if (!Popup::init(440.f, 300.f)) return false;
-            m_onSaved = std::move(onSaved);
-            m_original = sources;
-            setTitle("Edit Indexes");
-            auto center = m_mainLayer->getContentWidth() / 2.f;
-
-            auto scroll = ScrollLayer::create(CCSize{320.f, 170.f}, true, true);
-            scroll->setPosition({180.f, 149.f});
-            scroll->setID("emi-edit-scroll-frame");
-            scroll->m_contentLayer->setPosition({0.f, 111.f});
-            scroll->m_contentLayer->setID("emi-edit-scroll-content");
-            scroll->m_contentLayer->setLayout(
-                ColumnLayout::create()->setGap(8.f)->setAxisReverse(true)
-            );
-
-            for (size_t i = 0; i < sources.size(); ++i) {
-                auto row = CCNode::create();
-                row->setContentSize({390.f, 76.f});
-                row->setID(fmt::format("emi-edit-row-{}", i));
-
-                auto number = CCLabelBMFont::create(
-                    fmt::format("#{}", i + 1).c_str(), "goldFont.fnt"
-                );
-                number->setScale(.42f);
-                number->setAnchorPoint({0.f, .5f});
-                number->setPosition({4.f, 63.f});
-                row->addChild(number);
-
-                auto name = TextInput::create(365.f, "Display name");
-                name->setID(fmt::format("emi-edit-name-{}", i));
-                name->setLabel("Name:");
-                name->getCaptionLabel()->setFont("goldFont.fnt");
-                name->getCaptionLabel()->setFont("goldFont.fnt");
-                name->setMaxCharCount(64);
-                name->setString(sources[i].name);
-                name->setPosition({195.f, 48.f});
-                row->addChild(name);
-
-                auto apiURL = TextInput::create(365.f, "https://index.example.com");
-                apiURL->setID(fmt::format("emi-edit-api-{}", i));
-                apiURL->setLabel("API URL:");
-                apiURL->getCaptionLabel()->setFont("goldFont.fnt");
-                apiURL->setMaxCharCount(256);
-                apiURL->setCommonFilter(CommonFilter::Text);
-                apiURL->setString(sources[i].apiURL);
-                apiURL->setPosition({195.f, 12.f});
-                row->addChild(apiURL);
-
-                m_names.push_back(name);
-                m_repos.push_back(apiURL);
-                scroll->m_contentLayer->addChild(row);
-            }
-            scroll->m_contentLayer->updateLayout();
-            m_mainLayer->addChild(scroll);
-
-            auto footer = CCMenu::create();
-            footer->setPosition({center, 27.f});
-            footer->setLayout(RowLayout::create()->setGap(14.f));
-            footer->addChild(CCMenuItemExt::createSpriteExtra(
-                ButtonSprite::create("Cancel", "goldFont.fnt", "GJ_button_01.png", .6f),
-                [this](auto) { onClose(nullptr); }
-            ));
-            footer->addChild(CCMenuItemExt::createSpriteExtra(
-                ButtonSprite::create("Save", "goldFont.fnt", "GJ_button_01.png", .6f),
-                [this](auto) { saveAll(); }
-            ));
-            footer->updateLayout();
-            m_mainLayer->addChild(footer);
-            return true;
-        }
-
-        void saveAll() {
-            std::vector<IndexSource> updated = sources;
-            std::unordered_set<std::string> seen;
-            for (size_t i = 0; i < updated.size(); ++i) {
-                auto name = trim(m_names[i]->getString());
-                auto apiURL = normalizeAPIBaseURL(m_repos[i]->getString());
-                auto key = apiURL;
-                std::transform(key.begin(), key.end(), key.begin(),
-                    [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-                if (name.empty() || name.size() > 64 || apiURL.empty()) {
-                    FLAlertLayer::create("Invalid Index", fmt::format("Index #{} needs a name and a valid HTTPS API base URL.", i + 1), "OK")->show();
-                    return;
-                }
-                if (!seen.insert(key).second) {
-                    FLAlertLayer::create("Duplicate Index", fmt::format("Index #{} uses an API endpoint that is already listed.", i + 1), "OK")->show();
-                    return;
-                }
-                updated[i].name = name;
-                updated[i].apiURL = apiURL;
-            }
-            sources = std::move(updated);
-            save();
-            m_allowClose = true;
-            Popup::onClose(nullptr);
-            if (m_onSaved) m_onSaved();
-        }
-
-        bool hasChanges() const {
-            if (m_names.size() != m_original.size() || m_repos.size() != m_original.size()) return true;
-            for (size_t i = 0; i < m_original.size(); ++i) {
-                if (m_names[i]->getString() != m_original[i].name ||
-                    m_repos[i]->getString() != m_original[i].apiURL) return true;
-            }
-            return false;
-        }
-
-        void onClose(CCObject* sender) override {
-            if (m_allowClose || m_names.empty()) {
-                Popup::onClose(sender);
-                return;
-            }
-            if (!hasChanges()) {
-                Popup::onClose(sender);
-                return;
-            }
-            createQuickPopup(
-                "Unsaved Changes",
-                "You have unsaved changes. Do you want to keep editing or discard them?",
-                "Keep Editing", "Discard",
-                [this](FLAlertLayer*, bool discard) {
-                    if (!discard) return;
-                    m_allowClose = true;
-                    Popup::onClose(nullptr);
-                }
-            );
-        }
-
-    public:
-        static BulkEditPopup* create(std::function<void()> onSaved) {
-            auto ret = new BulkEditPopup();
-            if (ret && ret->init(std::move(onSaved))) {
-                ret->autorelease();
-                return ret;
-            }
-            delete ret;
-            return nullptr;
-        }
-    };
-
-    // Index favicons are served as ICO files. Cocos cannot decode ICO
-    // containers directly, so unwrap the largest embedded image (PNG or
-    // 32-bit DIB) and upload it as a regular Cocos texture.
-    static void loadSourceIcon(CCNode* row, std::string iconURL) {
-        Ref<CCNode> rowRef = row;
-        async::spawn(
-            web::WebRequest().timeout(asp::Duration::fromSecs(10)).get(iconURL),
-            [rowRef](web::WebResponse response) {
-                if (!rowRef || !response.ok()) return;
-                auto const& bytes = response.data();
-                if (bytes.size() < 22) return;
-
-                auto read16 = [&](size_t at) -> std::uint16_t {
-                    return static_cast<std::uint16_t>(bytes[at]) |
-                        (static_cast<std::uint16_t>(bytes[at + 1]) << 8);
-                };
-                auto read32 = [&](size_t at) -> std::uint32_t {
-                    return static_cast<std::uint32_t>(bytes[at]) |
-                        (static_cast<std::uint32_t>(bytes[at + 1]) << 8) |
-                        (static_cast<std::uint32_t>(bytes[at + 2]) << 16) |
-                        (static_cast<std::uint32_t>(bytes[at + 3]) << 24);
-                };
-                if (read16(0) != 0 || read16(2) != 1) return;
-                auto count = read16(4);
-                if (!count || bytes.size() < 6 + static_cast<size_t>(count) * 16) return;
-
-                size_t bestEntry = 6;
-                unsigned bestArea = 0;
-                for (size_t n = 0; n < count; ++n) {
-                    auto entry = 6 + n * 16;
-                    unsigned width = bytes[entry] ? bytes[entry] : 256;
-                    unsigned height = bytes[entry + 1] ? bytes[entry + 1] : 256;
-                    auto area = width * height;
-                    if (area > bestArea) {
-                        bestArea = area;
-                        bestEntry = entry;
-                    }
-                }
-
-                auto imageLength = read32(bestEntry + 8);
-                auto imageOffset = read32(bestEntry + 12);
-                if (!imageLength || imageOffset > bytes.size() ||
-                    imageLength > bytes.size() - imageOffset) return;
-
-                auto imageData = bytes.data() + imageOffset;
-                CCImage* image = new CCImage();
-                bool loaded = false;
-                static constexpr unsigned char pngSignature[] = {
-                    0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A
-                };
-                if (imageLength >= sizeof(pngSignature) &&
-                    std::equal(std::begin(pngSignature), std::end(pngSignature), imageData)) {
-                    loaded = image->initWithImageData(
-                        const_cast<std::uint8_t*>(imageData),
-                        static_cast<int>(imageLength), CCImage::kFmtPng
-                    );
-                } else if (imageLength >= 40) {
-                    auto headerSize = read32(imageOffset);
-                    auto width = static_cast<std::int32_t>(read32(imageOffset + 4));
-                    auto doubledHeight = static_cast<std::int32_t>(read32(imageOffset + 8));
-                    auto bitDepth = read16(imageOffset + 14);
-                    auto compression = read32(imageOffset + 16);
-                    auto height = doubledHeight / 2;
-                    if (headerSize >= 40 && width > 0 && height > 0 &&
-                        width <= 512 && height <= 512 && bitDepth == 32 && compression == 0) {
-                        auto pixelOffset = static_cast<size_t>(imageOffset) + headerSize;
-                        auto pixelBytes = static_cast<size_t>(width) * height * 4;
-                        if (pixelOffset <= bytes.size() && pixelBytes <= bytes.size() - pixelOffset) {
-                            std::vector<std::uint8_t> rgba(pixelBytes);
-                            for (int y = 0; y < height; ++y) {
-                                auto sourceY = height - 1 - y;
-                                for (int x = 0; x < width; ++x) {
-                                    auto src = pixelOffset + (static_cast<size_t>(sourceY) * width + x) * 4;
-                                    auto dst = (static_cast<size_t>(y) * width + x) * 4;
-                                    rgba[dst] = bytes[src + 2];
-                                    rgba[dst + 1] = bytes[src + 1];
-                                    rgba[dst + 2] = bytes[src];
-                                    rgba[dst + 3] = bytes[src + 3];
-                                }
-                            }
-                            loaded = image->initWithImageData(
-                                rgba.data(), static_cast<int>(rgba.size()),
-                                CCImage::kFmtRawData, width, height, 8
-                            );
-                        }
-                    }
-                }
-
-                if (!loaded) {
-                    image->release();
-                    return;
-                }
-                auto texture = new CCTexture2D();
-                if (!texture->initWithImage(image)) {
-                    texture->release();
-                    image->release();
-                    return;
-                }
-                auto sprite = CCSprite::createWithTexture(texture);
-                texture->release();
-                auto width = image->getWidth();
-                auto height = image->getHeight();
-                image->release();
-                if (!sprite) return;
-                sprite->setPosition({13.f, 13.f});
-                auto maxDimension = std::max(width, height);
-                if (maxDimension > 0) sprite->setScale(18.f / maxDimension);
-                rowRef->addChild(sprite, 2);
-            }
-        );
-    }
-
     static std::string buildDiagnosticsReport() {
         std::ostringstream out;
         out << "Even More Indexes diagnostics\n";
-        out << "Custom index routing: " << (enabled ? "enabled" : "disabled") << "\n";
+        out << "Use Geode Official: " << (Mod::get()->getSettingValue<bool>("use-geode-official") ? "yes" : "no") << "\n";
         out << "Unverified mods: " << (unverified ? "enabled" : "disabled") << "\n";
         out << "Health checks: " << (Mod::get()->getSettingValue<bool>("check-index-health") ? "enabled" : "disabled") << "\n";
         out << "Sources: " << sources.size() << "/" << MAX_SOURCES << "\n";
@@ -1321,7 +1053,7 @@ namespace emi {
             statusLabel->setID(fmt::format("emi-index-status-{}", i));
             statusLabel->setScale(.30f);
             statusLabel->setAnchorPoint({0.f, .5f});
-            statusLabel->setPosition({171.f, 13.f});
+            statusLabel->setPosition({163.f, 13.f});
             statusLabel->setVisible(Mod::get()->getSettingValue<bool>("show-status-labels"));
             statusLabel->setColor({235, 175, 65});
             row->addChild(statusLabel);
@@ -1434,6 +1166,7 @@ namespace emi {
                         }
                     }
                     statusLabel->setString(state.c_str());
+                    statusLabel->setPositionX(171.f);
                     statusLabel->setColor(textColor);
                     statusInner->drawDot({0.f, 0.f}, 2.4f, dotColor);
                     auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -1449,6 +1182,7 @@ namespace emi {
                     "Paused", 0, 0, "Health checks are disabled in EMI settings."
                 };
                 statusLabel->setString("Paused");
+                statusLabel->setPositionX(171.f);
                 statusLabel->setColor({155, 155, 155});
                 statusInner->clear();
                 statusInner->drawDot({0.f, 0.f}, 2.4f, ccc4f(0.48f, 0.48f, 0.48f, 1.f));
@@ -1551,7 +1285,7 @@ namespace emi {
             controls->addChild(down);
 
             // Use the original game-atlas frame lookup (not a mod-resource "_spr" lookup).
-            CCNode* editIcon = CCSprite::createWithSpriteFrameName("GJ_editBtn_001.png");
+            CCNode* editIcon = CCSprite::createWithSpriteFrameName("GJ_viewLevelsBtn_001.png");
             auto edit = CCMenuItemExt::createSpriteExtra(editIcon, [this, i](auto) {
                 if (i >= sources.size()) return;
                 auto editor = SourceEditorPopup::create(static_cast<int>(i), [this] {
@@ -1569,7 +1303,7 @@ namespace emi {
 
             // Original UI used the loader atlas frame lookup, not a mod-resource lookup.
             // Vanilla delete button from GJ_GameSheet03-uhd.plist.
-            CCNode* deleteIcon = CCSprite::createWithSpriteFrameName("GJ_deleteBtn_001.png");
+            CCNode* deleteIcon = CCSprite::createWithSpriteFrameName("GJ_trashBtn_001.png");
             auto remove = CCMenuItemExt::createSpriteExtra(deleteIcon, [this, i](auto) {
                 if (i >= sources.size()) return;
                 createQuickPopup(
@@ -1958,7 +1692,8 @@ namespace emi {
         constexpr std::string_view officialAPI = "https://api.geode-sdk.org";
         constexpr std::string_view openGeodeAPI = "https://open-geode.ir";
         std::string endpoint = std::string(officialAPI);
-        if (enabled && selected >= 0 && selected < static_cast<int>(sources.size())) {
+        if (!Mod::get()->getSettingValue<bool>("use-geode-official") &&
+            selected >= 0 && selected < static_cast<int>(sources.size())) {
             endpoint = sources[selected].apiURL;
         }
 
@@ -1987,7 +1722,8 @@ namespace emi {
     }
 
     static bool usesOpenGeodeEndpoint() {
-        if (enabled && selected >= 0 && selected < static_cast<int>(sources.size())) {
+        if (!Mod::get()->getSettingValue<bool>("use-geode-official") &&
+            selected >= 0 && selected < static_cast<int>(sources.size())) {
             return sources[selected].apiURL == "https://open-geode.ir";
         }
         return false;
@@ -1996,7 +1732,8 @@ namespace emi {
     static void applyUnverified(web::WebRequest& req, std::string& url) {
         constexpr std::string_view officialAPI = "https://api.geode-sdk.org";
         std::string activeAPI = std::string(officialAPI);
-        if (enabled && selected >= 0 && selected < static_cast<int>(sources.size())) {
+        if (!Mod::get()->getSettingValue<bool>("use-geode-official") &&
+            selected >= 0 && selected < static_cast<int>(sources.size())) {
             activeAPI = sources[selected].apiURL;
         }
         if (!unverified || url.rfind(activeAPI, 0) != 0) return;
