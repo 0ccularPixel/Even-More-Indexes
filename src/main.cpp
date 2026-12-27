@@ -1098,9 +1098,11 @@ namespace emi {
         std::function<void()> m_onClose;
         bool init(std::function<void()> onClose) {
             if (!CCNode::init()) return false;
+            setContentSize({220.f, 112.f});
+            setAnchorPoint({0.5f, 0.5f});
             m_onClose = std::move(onClose);
             auto panel = CCLayerColor::create({22, 29, 43, 245}, 220.f, 112.f);
-            panel->setAnchorPoint({0.5f, 0.5f});
+            panel->setAnchorPoint({0.f, 0.f});
             panel->setPosition({0.f, 0.f});
             addChild(panel);
             auto title = CCLabelBMFont::create("INDEX INFO", "goldFont.fnt");
@@ -1781,7 +1783,7 @@ namespace emi {
                 });
                 if (panel) {
                     panel->setID("emi-index-info-panel");
-                    panel->setPosition({-205.f, -105.f});
+                    panel->setPosition({255.f, 175.f});
                     m_mainLayer->addChild(panel, 20);
                 }
             });
