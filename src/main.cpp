@@ -402,6 +402,15 @@ namespace emi {
             {"selectedURL", activeURL},
             {"unverified", unverified},
             {"useGeodeOfficial", Mod::get()->getSettingValue<bool>("use-geode-official")},
+            {"settings", matjson::makeObject({
+                {"check-index-health", Mod::get()->getSettingValue<bool>("check-index-health")},
+                {"show-status-labels", Mod::get()->getSettingValue<bool>("show-status-labels")},
+                {"health-check-timeout", Mod::get()->getSettingValue<int>("health-check-timeout")},
+                {"quick-access-button", Mod::get()->getSettingValue<bool>("quick-access-button")},
+                {"developer-mode", Mod::get()->getSettingValue<bool>("developer-mode")},
+                {"show-index-icons", Mod::get()->getSettingValue<bool>("show-index-icons")},
+                {"confirm-index-delete", Mod::get()->getSettingValue<bool>("confirm-index-delete")}
+            })},
             {"sources", std::move(entries)}
         });
     }
@@ -419,7 +428,7 @@ namespace emi {
                 }
                 auto path = result.unwrap();
                 if (!path) return;
-                auto written = file::writeString(*path, createBackupJSON().dump());
+                auto written = file::writeStringSafe(*path, createBackupJSON().dump());
                 if (!written) {
                     FLAlertLayer::create("Export Failed", fmt::format("Could not write the JSON backup: {}", written.unwrapErr()), "OK")->show();
                     return;
@@ -482,17 +491,35 @@ namespace emi {
                 auto activeURL = normalizeAPIBaseURL(data["selectedURL"].asString().unwrapOr(""));
                 bool importedUnverified = data["unverified"].asBool().unwrapOr(false);
                 bool importedOfficialLock = data["useGeodeOfficial"].asBool().unwrapOr(false);
+                auto backupSettings = data["settings"];
+                bool importedCheckHealth = backupSettings["check-index-health"].asBool().unwrapOr(Mod::get()->getSettingValue<bool>("check-index-health"));
+                bool importedStatusLabels = backupSettings["show-status-labels"].asBool().unwrapOr(Mod::get()->getSettingValue<bool>("show-status-labels"));
+                int importedHealthTimeout = static_cast<int>(backupSettings["health-check-timeout"].asInt().unwrapOr(Mod::get()->getSettingValue<int>("health-check-timeout")));
+                bool importedQuickAccess = backupSettings["quick-access-button"].asBool().unwrapOr(Mod::get()->getSettingValue<bool>("quick-access-button"));
+                bool importedDeveloperMode = backupSettings["developer-mode"].asBool().unwrapOr(Mod::get()->getSettingValue<bool>("developer-mode"));
+                bool importedShowIcons = backupSettings["show-index-icons"].asBool().unwrapOr(Mod::get()->getSettingValue<bool>("show-index-icons"));
+                bool importedConfirmDelete = backupSettings["confirm-index-delete"].asBool().unwrapOr(Mod::get()->getSettingValue<bool>("confirm-index-delete"));
+                importedHealthTimeout = std::clamp(importedHealthTimeout, 2, 12);
                 createQuickPopup(
                     "Import Index Backup",
                     fmt::format("Found {} valid index source(s). Merge adds missing indexes; Replace overwrites the current list and settings.", imported.size()),
                     "Merge", "Replace",
-                    [imported = std::move(imported), activeURL, importedUnverified, importedOfficialLock](FLAlertLayer*, bool replace) mutable {
+                    [imported = std::move(imported), activeURL, importedUnverified, importedOfficialLock,
+                     importedCheckHealth, importedStatusLabels, importedHealthTimeout, importedQuickAccess,
+                     importedDeveloperMode, importedShowIcons, importedConfirmDelete](FLAlertLayer*, bool replace) mutable {
                         auto currentURL = selected >= 0 && selected < static_cast<int>(sources.size())
                             ? sources[selected].apiURL : std::string{};
                         if (replace) {
                             sources = std::move(imported);
                             unverified = importedUnverified;
                             Mod::get()->setSettingValue("use-geode-official", importedOfficialLock);
+                            Mod::get()->setSettingValue("check-index-health", importedCheckHealth);
+                            Mod::get()->setSettingValue("show-status-labels", importedStatusLabels);
+                            Mod::get()->setSettingValue("health-check-timeout", importedHealthTimeout);
+                            Mod::get()->setSettingValue("quick-access-button", importedQuickAccess);
+                            Mod::get()->setSettingValue("developer-mode", importedDeveloperMode);
+                            Mod::get()->setSettingValue("show-index-icons", importedShowIcons);
+                            Mod::get()->setSettingValue("confirm-index-delete", importedConfirmDelete);
                             auto active = std::find_if(sources.begin(), sources.end(),
                                 [&](IndexSource const& item) { return item.apiURL == activeURL; });
                             selected = active == sources.end() ? 0 : static_cast<int>(std::distance(sources.begin(), active));
