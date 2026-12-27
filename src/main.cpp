@@ -783,7 +783,7 @@ namespace emi {
             pin->setPosition({231.f, 13.f});
             controls->addChild(pin);
 
-            bool canMoveUp = i > 0 && !(sources[i].pinned && !sources[i - 1].pinned);
+            bool canMoveUp = i > 0;
             auto upIcon = CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
             if (upIcon) {
                 upIcon->setRotation(90.f);
