@@ -718,9 +718,9 @@ namespace emi {
             down->setPosition({307.f, 13.f});
             controls->addChild(down);
 
-            auto editIcon = CCSprite::createWithSpriteFrameName("GJ_editBtn_001.png");
+            CCNode* editIcon = CCSprite::createWithSpriteFrameName("GJ_editBtn_001.png");
             if (!editIcon) editIcon = CCSprite::createWithSpriteFrameName("edit-button.png");
-            if (!editIcon) editIcon = CCLabelBMFont::create("E", "bigFont.fnt");
+            if (!editIcon) editIcon = CCSprite::createWithSpriteFrameName("GJ_button_01.png");
             auto edit = CCMenuItemExt::createSpriteExtra(editIcon, [this, i](auto) {
                 if (i >= sources.size()) return;
                 auto editor = SourceEditorPopup::create(static_cast<int>(i), [this] {
@@ -733,9 +733,9 @@ namespace emi {
             edit->setPosition({338.f, 13.f});
             controls->addChild(edit);
 
-            auto deleteIcon = CCSprite::createWithSpriteFrameName("delete-button.png");
+            CCNode* deleteIcon = CCSprite::createWithSpriteFrameName("delete-button.png");
             if (!deleteIcon) deleteIcon = CCSprite::createWithSpriteFrameName("delete-button");
-            if (!deleteIcon) deleteIcon = CCLabelBMFont::create("X", "bigFont.fnt");
+            if (!deleteIcon) deleteIcon = CCSprite::createWithSpriteFrameName("GJ_button_02.png");
             auto remove = CCMenuItemExt::createSpriteExtra(deleteIcon, [this, i](auto) {
                 if (i >= sources.size()) return;
                 createQuickPopup(
@@ -811,9 +811,9 @@ namespace emi {
                 actions->setID("emi-index-manager-actions");
                 actions->setPosition({m_mainLayer->getContentWidth() - 48.f, 22.f});
                 actions->setLayout(RowLayout::create()->setGap(10.f));
-                auto addIcon = CCSprite::createWithSpriteFrameName("add-mod-button.png");
+                CCNode* addIcon = CCSprite::createWithSpriteFrameName("add-mod-button.png");
                 if (!addIcon) addIcon = CCSprite::createWithSpriteFrameName("add-mod-button");
-                if (!addIcon) addIcon = CCLabelBMFont::create("+", "bigFont.fnt");
+                if (!addIcon) addIcon = CCSprite::createWithSpriteFrameName("GJ_plusBtn_001.png");
                 auto add = CCMenuItemExt::createSpriteExtra(addIcon, [this](auto) {
                     auto editor = SourceEditorPopup::create(-1, [this] {
                         refresh();
@@ -824,9 +824,9 @@ namespace emi {
                 add->setScale(.65f);
                 actions->addChild(add);
 
-                auto refreshIcon = CCSprite::createWithSpriteFrameName("GJ_updateBtn_001.png");
+                CCNode* refreshIcon = CCSprite::createWithSpriteFrameName("GJ_updateBtn_001.png");
                 if (!refreshIcon) refreshIcon = CCSprite::createWithSpriteFrameName("GJ_reloadBtn_001.png");
-                if (!refreshIcon) refreshIcon = CCLabelBMFont::create("R", "bigFont.fnt");
+                if (!refreshIcon) refreshIcon = CCSprite::createWithSpriteFrameName("GJ_button_01.png");
                 auto reload = CCMenuItemExt::createSpriteExtra(refreshIcon, [this](auto) {
                     refresh();
                 });
