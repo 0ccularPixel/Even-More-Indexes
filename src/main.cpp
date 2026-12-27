@@ -677,7 +677,7 @@ namespace emi {
             up->setPosition({282.f, 13.f});
             controls->addChild(up);
 
-            bool canMoveDown = i + 1 < sources.size();
+            bool canMoveDown = i + 1 < sources.size() && !(sources[i].pinned && !sources[i + 1].pinned);
             auto downIcon = CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
             if (downIcon) {
                 downIcon->setRotation(-90.f);
@@ -793,7 +793,7 @@ namespace emi {
             if (!m_editMode) {
                 auto actions = CCMenu::create();
                 actions->setID("emi-index-manager-actions");
-                actions->setPosition({m_mainLayer->getContentWidth() - 38.f, 22.f});
+                actions->setPosition({m_mainLayer->getContentWidth() - 48.f, 22.f});
                 actions->setLayout(RowLayout::create()->setGap(10.f));
                 auto addIcon = CCSprite::createWithSpriteFrameName("add-mod-button.png");
                 if (!addIcon) addIcon = CCSprite::createWithSpriteFrameName("add-mod-button");
