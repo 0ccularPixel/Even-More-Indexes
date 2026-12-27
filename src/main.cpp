@@ -449,7 +449,6 @@ namespace emi {
         bool init() {
             if (!Popup::init(360.f, 280.f)) return false;
             setTitle("Even More Indexes");
-            if (auto close = createGeodeCloseButton()) setCloseButtonSpr(close, .8f);
 
             auto center = m_mainLayer->getContentWidth() / 2.f;
             auto list = ScrollLayer::create(CCRect(20.f, 55.f, 320.f, 170.f), true, true);
