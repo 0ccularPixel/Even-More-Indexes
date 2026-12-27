@@ -1178,7 +1178,7 @@ namespace emi {
         Ref<CCNode> rowRef = row;
         async::spawn(
             web::WebRequest().timeout(asp::Duration::fromSecs(10)).get(iconURL),
-            [rowRef, iconURL = std::move(iconURL)](web::WebResponse response) {
+            [rowRef, iconURL](web::WebResponse response) {
                 if (!rowRef || !response.ok()) return;
                 auto const& bytes = response.data();
                 if (bytes.size() < 22) return;
