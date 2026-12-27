@@ -903,9 +903,13 @@ namespace emi {
             m_content = CCNode::create();
             m_content->setID("emi-tools-content");
             m_mainLayer->addChild(m_content);
+            auto actions = CCMenu::create();
+            actions->setPosition({0.f, 0.f});
+            m_content->addChild(actions);
             auto addButton = [&](char const* label, float x, float y, std::function<void()> callback) {
                 auto item = CCMenuItemExt::createSpriteExtra(ButtonSprite::create(label, "goldFont.fnt", "GJ_button_01.png", .43f), [callback = std::move(callback)](auto) { callback(); });
-                auto menu = CCMenu::create(); menu->setPosition({x, y}); menu->addChild(item); m_content->addChild(menu);
+                item->setPosition({x, y});
+                actions->addChild(item);
             };
             if (m_tab == 0) {
                 addButton("Copy Source", 105.f, 195.f, [] { copySelectedSource(); });
