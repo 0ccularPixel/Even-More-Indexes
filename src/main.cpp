@@ -712,6 +712,21 @@ namespace emi {
                                 payload["payload"].contains("data") &&
                                 payload["payload"]["data"].isArray();
                             if (hasLoaderEnvelope) {
+                                auto const& mods = payload["payload"]["data"];
+                                bool hasCompatibleMod = mods.size() == 0;
+                                if (auto modArray = mods.asArray(); modArray.isOk()) {
+                                    for (auto const& mod : modArray.unwrap()) {
+                                        if (mod.isObject() && mod.contains("id") && mod["id"].isString() &&
+                                            mod.contains("name") && mod["name"].isString() &&
+                                            mod.contains("versions") && mod["versions"].isArray()) {
+                                            hasCompatibleMod = true;
+                                            break;
+                                        }
+                                    }
+                                }
+                                if (!hasCompatibleMod) hasLoaderEnvelope = false;
+                            }
+                            if (hasLoaderEnvelope) {
                                 auto errorText = payload["error"].asString().unwrapOr("");
                                 if (errorText.empty()) {
                                     state = "Online";
