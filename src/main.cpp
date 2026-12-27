@@ -785,7 +785,9 @@ namespace emi {
                 deleteButton->setScale(.55f);
                 deleteButton->setPosition({290.f, 30.f});
                 auto deleteMenu = CCMenu::create();
+                deleteMenu->setAnchorPoint({0.f, 0.f});
                 deleteMenu->setPosition({0.f, 0.f});
+                deleteMenu->setContentSize({320.f, 76.f});
                 deleteMenu->setID(fmt::format("emi-index-delete-menu-{}", i));
                 deleteMenu->addChild(deleteButton);
                 row->addChild(deleteMenu);
