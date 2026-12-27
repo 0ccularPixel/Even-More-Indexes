@@ -96,11 +96,25 @@ namespace emi {
         auto tail = url.substr(prefix.size());
         while (!tail.empty() && tail.back() == '/') tail.pop_back();
         if (tail.empty() || tail.find('/') != std::string::npos ||
-            tail.find('?') != std::string::npos || tail.find('#') != std::string::npos) return {};
-        auto validHost = std::all_of(tail.begin(), tail.end(), [](unsigned char c) {
-            return std::isalnum(c) || c == '-' || c == '_' || c == '.';
+            tail.find('?') != std::string::npos || tail.find('#') != std::string::npos ||
+            tail.find('@') != std::string::npos) return {};
+
+        auto colon = tail.find(':');
+        auto host = tail.substr(0, colon);
+        if (host.empty() || host.front() == '.' || host.back() == '.') return {};
+        auto validHost = std::all_of(host.begin(), host.end(), [](unsigned char c) {
+            return std::isalnum(c) || c == '-' || c == '.' || c == '_';
         });
-        if (!validHost || tail.front() == '.' || tail.back() == '.') return {};
+        if (!validHost) return {};
+        if (colon != std::string::npos) {
+            auto port = tail.substr(colon + 1);
+            if (port.empty() || !std::all_of(port.begin(), port.end(),
+                [](unsigned char c) { return std::isdigit(c); })) return {};
+            try {
+                auto value = std::stoul(port);
+                if (value == 0 || value > 65535) return {};
+            } catch (...) { return {}; }
+        }
         return std::string(prefix) + tail;
     }
 
@@ -534,10 +548,12 @@ namespace emi {
 
     static void applySelectedIndex(std::string& url) {
         constexpr std::string_view geodeAPI = "https://api.geode-sdk.org";
-        std::string endpoint = "https://open-geode.ir";
+        std::string endpoint;
         if (enabled && selected >= 0 && selected < static_cast<int>(sources.size())) {
-            endpoint = sources[selected].apiURL;
-        } else if (!Mod::get()->getSavedValue<bool>("alt-index-enabled", false)) {
+            endpoint = selectedEndpoint();
+        } else if (Mod::get()->getSavedValue<bool>("alt-index-enabled", false)) {
+            endpoint = "https://open-geode.ir";
+        } else {
             return;
         }
         if (url.rfind(geodeAPI, 0) == 0) {
@@ -545,10 +561,35 @@ namespace emi {
         }
     }
 
+    static std::string selectedEndpoint() {
+        if (enabled && selected >= 0 && selected < static_cast<int>(sources.size())) {
+            return sources[selected].apiURL;
+        }
+        return "https://open-geode.ir";
+    }
+
     static void applyUnverified(web::WebRequest& req, std::string& url) {
-        if (unverified && string::contains(url, "api.geode-sdk.org/v1/mods")) {
-            if (url == "https://api.geode-sdk.org/v1/mods") req.param("status", "pending");
-            url = string::replace(url, "latest", string::replace(latestVersion, "v", ""));
+        constexpr std::string_view officialAPI = "https://api.geode-sdk.org";
+        if (!unverified || url.rfind(officialAPI, 0) != 0) return;
+
+        if (url == "https://api.geode-sdk.org/v1/mods") {
+            req.param("status", "pending");
+        }
+
+        url = string::replace(url, "latest", string::replace(latestVersion, "v", ""));
+
+        // Open Geode Index exposes pending mod logos through its PHP adapter.
+        // Keep this special route scoped to that known implementation; other
+        // custom indexes receive the native /logo route unchanged.
+        if (url.find("/v1/mods/") != std::string::npos &&
+            url.find("/logo") != std::string::npos &&
+            selectedEndpoint() == "https://open-geode.ir") {
+            auto slash = url.find_last_of('/');
+            auto beforeLogo = url.rfind('/', slash == std::string::npos ? 0 : slash - 1);
+            if (beforeLogo != std::string::npos && slash != std::string::npos) {
+                auto modID = url.substr(beforeLogo + 1, slash - beforeLogo - 1);
+                url = "https://open-geode.ir/mod.logo.php?id=" + modID;
+            }
         }
     }
 }
