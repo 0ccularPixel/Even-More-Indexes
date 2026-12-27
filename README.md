@@ -17,7 +17,7 @@ A multi-source index manager for Geode's native mod browser. Add compatible inde
 - Add Geode Official, Open Geode Index, and the EMI Example Index from built-in presets.
 - Open the Index Tools dashboard for a live health summary and a shareable diagnostics report.
 - Import a plain API origin or a portable single-index share string from the clipboard, with URL validation and duplicate checks; copy an individual source to share it.
-- Sort by health state, pin/unpin the selected source, move it to the top of its priority group, or add Open Geode Index from the Tools dashboard.
+- Sort by health state, pin/unpin the selected source, move it to the top of its priority group, enable the selected custom source, or disable custom routing without changing the saved list.
 - Remove confirmed Offline/Invalid sources in one confirmed cleanup operation while preserving the active source when possible.
 - Sort sources A–Z within pinned/unpinned groups, bulk-pin sources confirmed Online, clear all pins, or select Geode Official in one action.
 - Bulk-edit multiple source names and API origins in one pass.
