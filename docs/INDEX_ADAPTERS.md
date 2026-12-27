@@ -29,3 +29,17 @@ The Open Geode Index implementation intercepts `WebRequestInterceptEvent`, adds 
 - Do not claim an endpoint is compatible merely because it responds over HTTPS.
 - Validate list, detail, version, logo, update, and download behavior against fixtures before considering a source production-ready.
 - Preserve Geode's native mod details and installation/update flow by keeping the server response schema compatible.
+
+## Open Geode Index compatibility adapter
+
+Open Geode Index's pending/unverified logo route is not identical to the standard Geode API route. When Unverified Mods is enabled and Open Geode Index is the active endpoint (either selected in Even More Indexes or enabled through Alt. Index), the client rewrites the native mod-logo request to:
+
+`/mod.logo.php?id={mod-id}`
+
+That special case must not be applied to arbitrary API-compatible endpoints. Custom endpoints keep their native `/v1/mods/{id}/logo` request path.
+
+The pending status query and version-specific `latest` substitution are applied before the API host is redirected. The original URL is preserved in `X-Upstream-Url` so the index can retain the upstream request context.
+
+## Test-index requirements
+
+A test source must be a running HTTPS service, not just a GitHub repository containing `.geode` files. It must implement the Geode server API response schema and serve compatible mod metadata, version metadata, logos, and package downloads. The companion test-index project will provide a reproducible deployment and upload workflow once its repository exists.
