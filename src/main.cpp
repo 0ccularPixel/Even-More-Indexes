@@ -666,9 +666,12 @@ namespace emi {
                 edit->setPosition({283.f, 15.f});
                 controls->addChild(edit);
 
-                auto deleteLabel = CCLabelBMFont::create("X", "bigFont.fnt");
-                deleteLabel->setScale(.48f);
-                auto remove = CCMenuItemExt::createSpriteExtra(deleteLabel, [this, i](auto) {
+                auto deleteIcon = CCSprite::createWithSpriteFrameName("delete-button.png");
+                if (!deleteIcon) deleteIcon = CCSprite::createWithSpriteFrameName("delete-button");
+                CCNode* deleteDisplay = deleteIcon
+                    ? static_cast<CCNode*>(deleteIcon)
+                    : static_cast<CCNode*>(CCLabelBMFont::create("X", "bigFont.fnt"));
+                auto remove = CCMenuItemExt::createSpriteExtra(deleteDisplay, [this, i](auto) {
                     if (i >= sources.size()) return;
                     createQuickPopup("Delete Index",
                         fmt::format("Are you sure you want to remove \"{}\" from your subscribed indexes?", sources[i].name),
