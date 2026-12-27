@@ -56,7 +56,7 @@ namespace emi {
     static void load() {
         std::istringstream in(Mod::get()->getSavedValue<std::string>("index-sources", ""));
         std::string line;
-        std::unordered_set<std::string> seenRepos;
+        std::unordered_set<std::string> seenEndpoints;
         while (std::getline(in, line)) {
             if (sources.size() >= MAX_SOURCES) break;
             std::istringstream row(line);
@@ -68,7 +68,7 @@ namespace emi {
             auto key = apiURL;
             std::transform(key.begin(), key.end(), key.begin(),
                 [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-            if (!name.empty() && name.size() <= 64 && !apiURL.empty() && seenRepos.insert(key).second) {
+            if (!name.empty() && name.size() <= 64 && !apiURL.empty() && seenEndpoints.insert(key).second) {
                 sources.push_back({name, apiURL, pin == "1"});
             }
         }
@@ -310,7 +310,7 @@ namespace emi {
                 name->setPosition({195.f, 48.f});
                 row->addChild(name);
 
-                auto apiURL = TextInput::create(365.f, "https://github.com/owner/repository");
+                auto apiURL = TextInput::create(365.f, "https://index.example.com");
                 apiURL->setLabel("Repo:");
                 apiURL->setMaxCharCount(256);
                 apiURL->setCommonFilter(CommonFilter::Text);
@@ -351,7 +351,7 @@ namespace emi {
                 std::transform(key.begin(), key.end(), key.begin(),
                     [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
                 if (name.empty() || name.size() > 64 || apiURL.empty()) {
-                    FLAlertLayer::create("Invalid Index", fmt::format("Index #{} needs a name and a valid API repository URL.", i + 1), "OK")->show();
+                    FLAlertLayer::create("Invalid Index", fmt::format("Index #{} needs a name and a valid HTTPS API base URL.", i + 1), "OK")->show();
                     return;
                 }
                 if (!seen.insert(key).second) {
@@ -554,7 +554,8 @@ namespace emi {
             if (url == "https://api.geode-sdk.org/v1/mods") req.param("status", "pending");
             url = string::replace(url, "latest", string::replace(latestVersion, "v", ""));
         }
-    }}
+    }
+}
 
 class ModPopup : public FLAlertLayer {};
 class FiltersPopup : public FLAlertLayer {};
@@ -642,8 +643,7 @@ $on_mod(Loaded) {
             std::string url = req.getUrl().data();
             req.header("X-Upstream-Url", url);
             emi::applyUnverified(req, url);
-            // Custom API catalog adaptation is not implemented yet. Never rewrite
-            // native API requests to arbitrary API repository URLs.
+            emi::applySelectedIndex(url);
             req.url(url);
             return ListenerResult::Propagate;
         },
