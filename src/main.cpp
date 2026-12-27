@@ -565,7 +565,7 @@ namespace emi {
         constexpr std::string_view geodeAPI = "https://api.geode-sdk.org";
         std::string endpoint;
         if (enabled && selected >= 0 && selected < static_cast<int>(sources.size())) {
-            endpoint = selectedEndpoint();
+            endpoint = sources[selected].apiURL;
         } else if (Mod::get()->getSavedValue<bool>("alt-index-enabled", false)) {
             endpoint = "https://open-geode.ir";
         } else {
@@ -574,13 +574,6 @@ namespace emi {
         if (url.rfind(geodeAPI, 0) == 0) {
             url.replace(0, geodeAPI.size(), endpoint);
         }
-    }
-
-    static std::string selectedEndpoint() {
-        if (enabled && selected >= 0 && selected < static_cast<int>(sources.size())) {
-            return sources[selected].apiURL;
-        }
-        return "https://open-geode.ir";
     }
 
     static bool usesOpenGeodeEndpoint() {
