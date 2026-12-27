@@ -323,14 +323,16 @@ namespace emi {
                 ButtonSprite::create("Edit", "goldFont.fnt", "GJ_button_01.png", .6f),
                 [this](auto) {
                     if (sources.empty()) return;
-                    SourceEditorPopup::create(selected, [] { IndexManagerPopup::create()->show(); })->show();
+                    auto editor = SourceEditorPopup::create(selected, [] { IndexManagerPopup::create()->show(); });
                     onClose(nullptr);
+                    if (editor) editor->show();
                 }));
             footer->addChild(CCMenuItemExt::createSpriteExtra(
                 ButtonSprite::create("Add", "goldFont.fnt", "GJ_button_01.png", .6f),
                 [this](auto) {
-                    SourceEditorPopup::create(-1, [] { IndexManagerPopup::create()->show(); })->show();
+                    auto editor = SourceEditorPopup::create(-1, [] { IndexManagerPopup::create()->show(); });
                     onClose(nullptr);
+                    if (editor) editor->show();
                 }));
             footer->updateLayout();
             m_mainLayer->addChild(footer);
