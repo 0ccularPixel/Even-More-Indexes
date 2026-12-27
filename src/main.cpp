@@ -1121,6 +1121,26 @@ namespace emi {
             "OK")->show();
     }
 
+    static void enableSelectedSource() {
+        if (selected < 0 || selected >= static_cast<int>(sources.size())) {
+            FLAlertLayer::create("No Selected Index", "Select an index first.", "OK")->show();
+            return;
+        }
+        enabled = true;
+        save();
+        FLAlertLayer::create("Custom Routing Enabled",
+            fmt::format("{} is now the active custom index. The Custom toggle is enabled.", sources[selected].name),
+            "OK")->show();
+    }
+
+    static void disableCustomRouting() {
+        enabled = false;
+        save();
+        FLAlertLayer::create("Custom Routing Disabled",
+            "EMI's Custom toggle is now off. Geode's normal official index routing will be used; your selected source and list are unchanged.",
+            "OK")->show();
+    }
+
     static void selectOfficialSource() {
         constexpr char const* officialURL = "https://api.geode-sdk.org";
         auto found = std::find_if(sources.begin(), sources.end(),
@@ -1143,7 +1163,7 @@ namespace emi {
 
     class IndexToolsPopup : public Popup {
         bool init() {
-            if (!Popup::init(360.f, 420.f)) return false;
+            if (!Popup::init(360.f, 450.f)) return false;
             setTitle("Index Tools");
             size_t online = 0, partial = 0, offline = 0, invalid = 0, unchecked = 0;
             for (auto const& source : sources) {
@@ -1161,7 +1181,7 @@ namespace emi {
                 "bigFont.fnt");
             summary->setAlignment(kCCTextAlignmentCenter);
             summary->setScale(.38f);
-            summary->setPosition({180.f, 365.f});
+            summary->setPosition({180.f, 395.f});
             summary->setID("emi-tools-health-summary");
             m_mainLayer->addChild(summary);
 
@@ -1174,26 +1194,28 @@ namespace emi {
                 menu->addChild(item);
                 m_mainLayer->addChild(menu);
             };
-            addButton("Copy Diagnostics", 105.f, 330.f, [] { copyDiagnosticsReport(); });
-            addButton("Remove Unavailable", 255.f, 330.f, [] { removeUnavailableSources(); });
-            addButton("Copy Selected Source", 105.f, 290.f, [] { copySelectedSource(); });
-            addButton("Import Clipboard URL", 255.f, 290.f, [] { addSourceFromClipboard(); });
-            addButton("Add Example Index", 105.f, 250.f, [] {
+            addButton("Copy Diagnostics", 105.f, 355.f, [] { copyDiagnosticsReport(); });
+            addButton("Remove Unavailable", 255.f, 355.f, [] { removeUnavailableSources(); });
+            addButton("Copy Selected Source", 105.f, 315.f, [] { copySelectedSource(); });
+            addButton("Import Clipboard URL", 255.f, 315.f, [] { addSourceFromClipboard(); });
+            addButton("Add Example Index", 105.f, 275.f, [] {
                 addPreset("EMI Example Index", "https://emi-index.0ccularpixel.workers.dev");
             });
-            addButton("Add Open Geode", 255.f, 250.f, [] {
+            addButton("Add Open Geode", 255.f, 275.f, [] {
                 addPreset("Open Geode Index", "https://open-geode.ir");
             });
-            addButton("Active Health", 105.f, 210.f, [] { showSelectedHealth(); });
-            addButton("Open Active API", 255.f, 210.f, [] { openActiveAPI(); });
-            addButton("Sort A-Z", 105.f, 170.f, [] { sortSourcesAlphabetically(); });
-            addButton("Sort by Health", 255.f, 170.f, [] { sortSourcesByHealth(); });
-            addButton("Pin Online", 105.f, 130.f, [] { pinOnlineSources(); });
-            addButton("Pin Selected", 255.f, 130.f, [] { pinSelectedSource(true); });
-            addButton("Unpin Selected", 105.f, 90.f, [] { pinSelectedSource(false); });
-            addButton("Move Selected Top", 255.f, 90.f, [] { moveSelectedToGroupTop(); });
-            addButton("Unpin All", 105.f, 50.f, [] { unpinAllSources(); });
-            addButton("Use Geode Official", 255.f, 50.f, [] { selectOfficialSource(); });
+            addButton("Active Health", 105.f, 235.f, [] { showSelectedHealth(); });
+            addButton("Open Active API", 255.f, 235.f, [] { openActiveAPI(); });
+            addButton("Sort A-Z", 105.f, 195.f, [] { sortSourcesAlphabetically(); });
+            addButton("Sort by Health", 255.f, 195.f, [] { sortSourcesByHealth(); });
+            addButton("Pin Online", 105.f, 155.f, [] { pinOnlineSources(); });
+            addButton("Pin Selected", 255.f, 155.f, [] { pinSelectedSource(true); });
+            addButton("Unpin Selected", 105.f, 115.f, [] { pinSelectedSource(false); });
+            addButton("Move Selected Top", 255.f, 115.f, [] { moveSelectedToGroupTop(); });
+            addButton("Unpin All", 105.f, 75.f, [] { unpinAllSources(); });
+            addButton("Use Geode Official", 255.f, 75.f, [] { selectOfficialSource(); });
+            addButton("Enable Selected", 105.f, 35.f, [] { enableSelectedSource(); });
+            addButton("Disable Custom", 255.f, 35.f, [] { disableCustomRouting(); });
             return true;
         }
     public:
