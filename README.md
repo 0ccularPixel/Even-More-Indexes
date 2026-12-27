@@ -36,6 +36,12 @@ The companion [EMI Example Index](https://github.com/0ccularPixel/EMI-Example-In
 
 Sources are HTTPS origins for servers that already implement the Geode-compatible API. Even More Indexes redirects Geode's native API requests to the selected origin, following Open Geode Index's request-interception approach. A GitHub repository URL is not a valid source. The built-in Open Geode logo adapter is only applied when Open Geode Index is the active endpoint; custom endpoints retain their native logo routes.
 
+## Install a CI build
+
+After a successful run of [Build Geode Mod](https://github.com/0ccularPixel/Even-More-Indexes/actions/workflows/build.yml), open the run's **Artifacts** section and download `Even-More-Indexes-Win64` for Windows or `Even-More-Indexes-Android64` for Android. Extract the ZIP and install the included `.geode` file with Geode.
+
+The installable `.geode` contains the compiled mod, its runtime metadata, and any packaged resources. It does not contain the GitHub repository's source code, documentation, or build configuration.
+
 ## Build
 
 Set `GEODE_SDK` to your Geode 6.2.0 SDK directory, then configure and build with CMake.
