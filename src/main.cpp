@@ -4,6 +4,7 @@
 #include <Geode/ui/LazySprite.hpp>
 #include <Geode/ui/TextInput.hpp>
 #include <Geode/ui/Style.hpp>
+#include <Geode/utils/ColorProvider.hpp>
 #include <Geode/ui/ScrollLayer.hpp>
 #include <Geode/utils/web.hpp>
 #include <Geode/utils/async.hpp>
@@ -415,7 +416,7 @@ namespace emi {
                 row->setContentSize({394.f, 104.f});
                 row->setID(fmt::format("emi-browse-entry-{}", entry.name));
 
-                auto panel = CCLayerColor::create({35, 29, 44, 230}, 394.f, 104.f);
+                auto panel = CCLayerColor::create(ColorProvider::get()->color("mod-developer-item-bg"_spr), 394.f, 104.f);
                 panel->setPosition({0.f, 0.f});
                 row->addChild(panel);
 
@@ -559,7 +560,7 @@ namespace emi {
                 row->setAnchorPoint({0.f, 0.f});
                 row->setContentSize({380.f, 46.f});
                 row->setID(fmt::format("emi-index-row-{}", i));
-                auto rowPanel = CCLayerColor::create({30, 35, 48, 225}, 380.f, 46.f);
+                auto rowPanel = CCLayerColor::create(ColorProvider::get()->color("mod-list-bg"_spr), 380.f, 46.f);
                 rowPanel->setPosition({0.f, 0.f});
                 row->addChild(rowPanel, -1);
                 auto controls = CCMenu::create();
