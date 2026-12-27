@@ -616,24 +616,26 @@ namespace emi {
         // ScrollLayer's CCRect overload treats the rectangle as the frame's
         // geometry, while the size overload creates a clean local clipping frame.
         // Position that frame explicitly in the popup's coordinate space.
-        auto listBackground = NineSlice::create("GJ_square01.png");
+        // Use Geode's own rounded black-square resource as a NineSlice.
+        // It must sit above Popup's full-size background to remain visible.
+        auto listBackground = NineSlice::create("black-square.png"_spr);
         if (listBackground) {
             listBackground->setContentSize({380.f, 170.f});
             listBackground->setPosition({210.f, 149.f});
             listBackground->setColor({92, 64, 43});
-            listBackground->setOpacity(235);
+            listBackground->setOpacity(245);
             listBackground->setID("emi-index-scroll-background");
-            m_mainLayer->addChild(listBackground, -1);
+            m_mainLayer->addChild(listBackground, 1);
         }
         auto list = ScrollLayer::create(CCSize{380.f, 170.f}, true, true);
         list->setPosition({210.f, 149.f});
         list->setID("emi-index-scroll-frame");
-        auto listStencil = NineSlice::create("GJ_square01.png");
+        auto listStencil = NineSlice::create("black-square.png"_spr);
         if (listStencil) {
             listStencil->setContentSize({380.f, 170.f});
             list->setStencil(listStencil);
         }
-        list->m_contentLayer->setPosition({0.f, 111.f});
+        list->m_contentLayer->setPosition({0.f, 78.f});
         list->m_contentLayer->setID("emi-index-scroll-content");
         list->m_contentLayer->setLayout(ScrollLayer::createDefaultListLayout(7.f));
 
@@ -685,11 +687,11 @@ namespace emi {
 
             auto statusOuter = CCDrawNode::create();
             statusOuter->drawDot({0.f, 0.f}, 4.f, ccc4f(0.f, 0.f, 0.f, 1.f));
-            statusOuter->setPosition({205.f, 13.f});
+            statusOuter->setPosition({215.f, 13.f});
             row->addChild(statusOuter);
             auto statusInner = CCDrawNode::create();
             statusInner->drawDot({0.f, 0.f}, 2.4f, ccc4f(0.92f, 0.62f, 0.18f, 1.f));
-            statusInner->setPosition({205.f, 13.f});
+            statusInner->setPosition({215.f, 13.f});
             row->addChild(statusInner);
 
             auto statusURL = sources[i].apiURL + "/v1/mods?limit=1&emi-internal-check=1";
@@ -899,13 +901,11 @@ namespace emi {
                 if (editor) editor->show();
             });
             edit->setID(fmt::format("emi-index-edit-{}", i));
-            edit->setScale(.40f);
+            edit->setScale(.30f);
             edit->setPosition({338.f, 13.f});
             controls->addChild(edit);
 
-            CCNode* deleteIcon = CCSprite::createWithSpriteFrameName("trash-button.png");
-            if (!deleteIcon) deleteIcon = CCSprite::createWithSpriteFrameName("trash-button");
-            if (!deleteIcon) deleteIcon = CCSprite::createWithSpriteFrameName("delete-button.png");
+            CCNode* deleteIcon = CCSprite::createWithSpriteFrameName("delete-white.png");
             auto remove = CCMenuItemExt::createSpriteExtra(deleteIcon, [this, i](auto) {
                 if (i >= sources.size()) return;
                 createQuickPopup(
@@ -942,7 +942,7 @@ namespace emi {
         // content layer before the ScrollLayer is displayed. Without this,
         // children retain their default origin positions and escape the clip.
         list->m_contentLayer->updateLayout();
-        m_mainLayer->addChild(list);
+        m_mainLayer->addChild(list, 2);
         m_list = list;
         }
 
@@ -981,8 +981,7 @@ namespace emi {
                 actions->setID("emi-index-manager-actions");
                 actions->setPosition({m_mainLayer->getContentWidth() - 48.f, 22.f});
                 actions->setLayout(RowLayout::create()->setGap(10.f));
-                CCNode* addIcon = CCSprite::createWithSpriteFrameName("add-mod-button.png");
-                if (!addIcon) addIcon = CCSprite::createWithSpriteFrameName("add-mod-button");
+                CCNode* addIcon = CCSprite::createWithSpriteFrameName("file-add.png");
                 auto add = CCMenuItemExt::createSpriteExtra(addIcon, [this](auto) {
                     auto editor = SourceEditorPopup::create(-1, [this] {
                         refresh();
