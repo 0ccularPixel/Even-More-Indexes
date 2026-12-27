@@ -535,11 +535,11 @@ namespace emi {
                 auto sourceIndex = static_cast<int>(i);
                 if (sourceIndex < 0 || sourceIndex >= static_cast<int>(sources.size())) return;
                 auto source = sources[sourceIndex];
+                auto selectedURL = selected >= 0 && selected < static_cast<int>(sources.size())
+                    ? sources[selected].apiURL : std::string{};
                 if (!source.pinned) {
                     source.unpinnedPosition = sourceIndex;
                     source.pinned = true;
-                    auto pinnedEnd = std::find_if(sources.begin(), sources.end(),
-                        [](IndexSource const& item) { return !item.pinned; });
                     sources.erase(sources.begin() + sourceIndex);
                     auto insertAt = std::find_if(sources.begin(), sources.end(),
                         [](IndexSource const& item) { return !item.pinned; });
@@ -557,13 +557,11 @@ namespace emi {
                     insertAt = std::max(insertAt, pinnedCount);
                     sources.insert(sources.begin() + insertAt, source);
                 }
-                // Recalculate the selected index by identity (API endpoint).
-                selected = 0;
-                if (i < sources.size()) {
-                    auto it = std::find_if(sources.begin(), sources.end(),
-                        [&](IndexSource const& item) { return item.apiURL == source.apiURL; });
-                    if (it != sources.end()) selected = static_cast<int>(std::distance(sources.begin(), it));
-                }
+                // Preserve the active source even when pinning moves rows.
+                auto selectedIt = std::find_if(sources.begin(), sources.end(),
+                    [&](IndexSource const& item) { return item.apiURL == selectedURL; });
+                selected = selectedIt == sources.end()
+                    ? 0 : static_cast<int>(std::distance(sources.begin(), selectedIt));
                 save();
                 refresh();
                 });
