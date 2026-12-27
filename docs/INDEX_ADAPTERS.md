@@ -1,32 +1,31 @@
-# Index source adapter design
+# Index source architecture
 
-## Why a GitHub repository URL is not an API endpoint
+## Source model
 
-The Geode native browser calls the Geode server API, including `GET /v1/mods`, `GET /v1/mods/{id}`, and version/download metadata endpoints. The loader parses those responses into Geode's server metadata types. Replacing only the hostname with a GitHub repository URL cannot work: GitHub's repository-search response, a repository's `mod.json`, and its Releases API are different protocols.
+An Even More Indexes source is an HTTPS base URL for a server that implements the Geode-compatible index API. It is not a GitHub repository, a GitHub Releases feed, or a project to crawl for mods.
 
-The native request interceptor can change request URLs and headers, but it does not provide a response-body transformation hook. Therefore, a GitHub source cannot be made into a native Geode catalog merely by rewriting the URL.
+The Geode loader makes native requests to `https://api.geode-sdk.org`, including `/v1/mods`, mod detail/version routes, logos, and update checks. Open Geode Index follows this model by intercepting those requests and redirecting the API host to its own service (`open-geode.ir`) while retaining Geode's expected API paths and response schema.
 
-## Supported source categories to implement
+## Request routing
 
-### 1. Geode API-compatible endpoint
+- If Even More Indexes is enabled, rewrite the Geode API origin to the selected source's configured HTTPS origin.
+- If Alt. Index is enabled instead, rewrite the origin to Open Geode Index (`https://open-geode.ir`).
+- If neither is enabled, leave requests untouched so Geode uses its official index.
+- Unverified Mods remains an independent request filter. It must not select or override the index host.
+- Keep the original request URL in `X-Upstream-Url` for compatibility with index proxy implementations.
 
-A source that exposes the Geode v1 API can be routed by changing the API base host while retaining the native paths and query parameters. This preserves Geode's normal metadata, compatibility, details, update, and download flow. Before enabling it, validate the endpoint's `/mods` response and its detail, version, logo, and update routes.
+## Endpoint requirements
 
-### 2. GitHub repository catalog
+Each configured source must implement the Geode API contract for list/search, mod details, versions, compatibility, logos, update checks, and downloadable assets. The response payloads must remain compatible with the Geode loader's native parsers. The endpoint must serve HTTPS and the API paths at its origin root.
 
-A GitHub repository source (the current Name + Repo UI) is a catalog definition, not a Geode API endpoint. A future adapter must:
-- discover repositories or a declared manifest from that repository;
-- verify each candidate has a valid Geode `mod.json`;
-- parse the declared mod ID, version, Geode compatibility, GD compatibility, links, and description;
-- locate a release asset matching the current platform;
-- expose the data to a custom browser, or use a separately hosted translation service that implements the Geode API contract.
+## Open Geode Index behavior
 
-The AVtherix Geode Mods Not on Geode project is a concrete example of this category: it uses GitHub repository search and GitHub Releases, not a Geode v1 API endpoint. It must not be passed off as an API-compatible index.
+The Open Geode Index implementation intercepts `WebRequestInterceptEvent`, adds `X-Upstream-Url`, redirects `api.geode-sdk.org` to `open-geode.ir`, and preserves the native `/v1/...` request paths. It also has special handling for pending/unverified mods and its update/logo endpoints. Even More Indexes generalizes the host selection so users can choose among compatible endpoints.
 
-## Safety and compatibility requirements
+## Safety and validation
 
-- Never send a native Geode API request to an arbitrary GitHub repository URL.
-- Treat repository metadata and release assets as untrusted input.
-- Require a valid `.geode` release asset and platform compatibility before offering installation.
-- Preserve Geode's native installation/update path where the server protocol supports it. Otherwise clearly label the flow as a separate GitHub release installation, including its restart requirement.
-- Do not mark a source as supported until its adapter passes request/response fixtures for list, detail, version, update, and download behavior.
+- Never accept arbitrary GitHub repository URLs as index endpoints.
+- Validate HTTPS origin-only URLs before saving them; do not allow credentials, paths, query strings, or fragments.
+- Do not claim an endpoint is compatible merely because it responds over HTTPS.
+- Validate list, detail, version, logo, update, and download behavior against fixtures before considering a source production-ready.
+- Preserve Geode's native mod details and installation/update flow by keeping the server response schema compatible.
