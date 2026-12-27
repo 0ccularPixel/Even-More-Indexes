@@ -554,12 +554,15 @@ namespace emi {
             for (size_t i = 0; i < sources.size(); ++i) {
                 auto row = CCNode::create();
                 row->setAnchorPoint({0.f, 0.f});
-                row->setContentSize({380.f, 42.f});
+                row->setContentSize({380.f, 46.f});
                 row->setID(fmt::format("emi-index-row-{}", i));
+                auto rowPanel = CCLayerColor::create({30, 35, 48, 225}, 380.f, 46.f);
+                rowPanel->setPosition({0.f, 0.f});
+                row->addChild(rowPanel, -1);
                 auto controls = CCMenu::create();
                 controls->setAnchorPoint({0.f, 0.f});
                 controls->setPosition({0.f, 0.f});
-                controls->setContentSize({380.f, 42.f});
+                controls->setContentSize({380.f, 46.f});
                 controls->setID(fmt::format("emi-index-row-controls-{}", i));
                 row->addChild(controls);
 
@@ -571,7 +574,7 @@ namespace emi {
                         rebuildList();
                     });
                 check->toggle(static_cast<int>(i) == selected);
-                check->setPosition({15.f, 21.f});
+                check->setPosition({15.f, 23.f});
                 controls->addChild(check);
 
                 auto displayName = sources[i].name;
@@ -580,9 +583,18 @@ namespace emi {
                 label->setID(fmt::format("emi-index-name-{}", i));
                 label->setScale(.42f);
                 label->setAnchorPoint({0.f, .5f});
-                label->setPosition({34.f, 21.f});
+                label->setPosition({34.f, 30.f});
                 if (static_cast<int>(i) == selected) label->setColor({160, 220, 255});
                 row->addChild(label);
+
+                auto endpointText = sources[i].apiURL;
+                if (endpointText.size() > 46) endpointText = endpointText.substr(0, 43) + "...";
+                auto endpointLabel = CCLabelBMFont::create(endpointText.c_str(), "chatFont.fnt");
+                endpointLabel->setScale(.25f);
+                endpointLabel->setAnchorPoint({0.f, .5f});
+                endpointLabel->setOpacity(150);
+                endpointLabel->setPosition({34.f, 11.f});
+                row->addChild(endpointLabel);
 
                 auto pinIcon = CCSprite::createWithSpriteFrameName("geode.loader/pin.png");
                 if (pinIcon) {
@@ -618,7 +630,7 @@ namespace emi {
                 });
                 pin->setID(fmt::format("emi-index-pin-{}", i));
                 pin->setScale(.43f);
-                pin->setPosition({258.f, 21.f});
+                pin->setPosition({238.f, 23.f});
                 controls->addChild(pin);
 
                 auto upIcon = CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
@@ -634,7 +646,7 @@ namespace emi {
                 up->setID(fmt::format("emi-index-up-{}", i));
                 up->setScale(.34f);
                 up->setEnabled(i > 0 && sources[i].pinned == sources[i - 1].pinned);
-                up->setPosition({282.f, 21.f});
+                up->setPosition({260.f, 23.f});
                 controls->addChild(up);
 
                 auto downIcon = CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
@@ -650,25 +662,20 @@ namespace emi {
                 down->setID(fmt::format("emi-index-down-{}", i));
                 down->setScale(.34f);
                 down->setEnabled(i + 1 < sources.size() && sources[i].pinned == sources[i + 1].pinned);
-                down->setPosition({304.f, 21.f});
+                down->setPosition({280.f, 23.f});
                 controls->addChild(down);
 
-                auto editLabel = CCLabelBMFont::create("E", "goldFont.fnt");
-                editLabel->setScale(.55f);
-                auto edit = CCMenuItemExt::createSpriteExtra(editLabel, [this, i](auto) {
+                auto editSprite = createGeodeButton("Edit", false, GeodeButtonSprite::Default);
+                auto edit = CCMenuItemExt::createSpriteExtra(editSprite, [this, i](auto) {
                     if (i >= sources.size()) return;
                     auto popup = SourceEditorPopup::create(static_cast<int>(i), [] { IndexManagerPopup::create()->show(); });
                     if (popup) { onClose(nullptr); popup->show(); }
                 });
                 edit->setID(fmt::format("emi-index-edit-{}", i));
-                edit->setPosition({333.f, 21.f});
+                edit->setPosition({315.f, 23.f});
                 controls->addChild(edit);
 
-                auto deleteIcon = CCSprite::createWithSpriteFrameName("delete-button.png");
-                if (!deleteIcon) deleteIcon = CCSprite::createWithSpriteFrameName("delete-button");
-                CCNode* deleteDisplay = deleteIcon
-                    ? static_cast<CCNode*>(deleteIcon)
-                    : static_cast<CCNode*>(CCLabelBMFont::create("X", "bigFont.fnt"));
+                auto deleteDisplay = createGeodeButton("Delete", false, GeodeButtonSprite::Delete);
                 auto remove = CCMenuItemExt::createSpriteExtra(deleteDisplay, [this, i](auto) {
                     if (i >= sources.size()) return;
                     createQuickPopup("Delete Index",
@@ -692,7 +699,7 @@ namespace emi {
                         });
                 });
                 remove->setID(fmt::format("emi-index-delete-{}", i));
-                remove->setPosition({359.f, 21.f});
+                remove->setPosition({355.f, 23.f});
                 controls->addChild(remove);
                 list->m_contentLayer->addChild(row);
             }
