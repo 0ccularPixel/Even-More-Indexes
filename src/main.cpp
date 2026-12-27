@@ -492,7 +492,7 @@ namespace emi {
                 m_editIndex < static_cast<int>(sources.size()) &&
                 sources[m_editIndex].pinned;
             int minPriority = editingPinned ? 1 : pinnedCount + 1;
-            int maxPriority = static_cast<int>(sources.size()) + (m_editIndex < 0 ? 1 : 0);
+            int maxPriority = editingPinned ? pinnedCount : static_cast<int>(sources.size()) + (m_editIndex < 0 ? 1 : 0);
             priority = std::clamp(priority, minPriority, std::max(minPriority, maxPriority));
 
             if (m_editIndex >= 0 && m_editIndex < static_cast<int>(sources.size())) {
