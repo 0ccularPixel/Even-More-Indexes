@@ -101,11 +101,17 @@ namespace emi {
 
         auto colon = tail.find(':');
         auto host = tail.substr(0, colon);
-        if (host.empty() || host.front() == '.' || host.back() == '.') return {};
-        auto validHost = std::all_of(host.begin(), host.end(), [](unsigned char c) {
-            return std::isalnum(c) || c == '-' || c == '.' || c == '_';
-        });
-        if (!validHost) return {};
+        if (host.empty() || host.size() > 253) return {};
+        std::istringstream labels(host);
+        std::string label;
+        while (std::getline(labels, label, '.')) {
+            if (label.empty() || label.size() > 63 ||
+                !std::isalnum(static_cast<unsigned char>(label.front())) ||
+                !std::isalnum(static_cast<unsigned char>(label.back()))) return {};
+            if (!std::all_of(label.begin(), label.end(), [](unsigned char c) {
+                return std::isalnum(c) || c == '-';
+            })) return {};
+        }
         if (colon != std::string::npos) {
             auto port = tail.substr(colon + 1);
             if (port.empty() || !std::all_of(port.begin(), port.end(),
@@ -568,6 +574,13 @@ namespace emi {
         return "https://open-geode.ir";
     }
 
+    static bool usesOpenGeodeEndpoint() {
+        if (enabled && selected >= 0 && selected < static_cast<int>(sources.size())) {
+            return sources[selected].apiURL == "https://open-geode.ir";
+        }
+        return Mod::get()->getSavedValue<bool>("alt-index-enabled", false);
+    }
+
     static void applyUnverified(web::WebRequest& req, std::string& url) {
         constexpr std::string_view officialAPI = "https://api.geode-sdk.org";
         if (!unverified || url.rfind(officialAPI, 0) != 0) return;
@@ -583,7 +596,7 @@ namespace emi {
         // custom indexes receive the native /logo route unchanged.
         if (url.find("/v1/mods/") != std::string::npos &&
             url.find("/logo") != std::string::npos &&
-            selectedEndpoint() == "https://open-geode.ir") {
+            usesOpenGeodeEndpoint()) {
             auto slash = url.find_last_of('/');
             auto beforeLogo = url.rfind('/', slash == std::string::npos ? 0 : slash - 1);
             if (beforeLogo != std::string::npos && slash != std::string::npos) {
