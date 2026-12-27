@@ -649,12 +649,11 @@ namespace emi {
 
         for (size_t i = 0; i < sources.size(); ++i) {
             auto row = CCNode::create();
-            // The row's layout width is 346, so its centered position is
-            // x=173 inside the 380-wide viewport. Its controls retain the full
-            // 380-wide coordinate space so the rightmost action buttons stay put.
-            row->setAnchorPoint({0.5f, 0.f});
-            row->setContentSize({346.f, 26.f});
-            row->setPositionX(173.f);
+            // Keep the row's origin aligned with the viewport. The default
+            // list layout positions full-width rows consistently; offsetting a
+            // narrower row here also shifts the right-side controls.
+            row->setAnchorPoint({0.f, 0.f});
+            row->setContentSize({380.f, 26.f});
             row->setID(fmt::format("emi-index-row-{}", i));
 
             // Keep labels on a plain node and interactive items in their own menu.
@@ -951,20 +950,13 @@ namespace emi {
             list->m_contentLayer->addChild(row);
         }
 
-        // Force the column layout to calculate child positions and expand the
-        // content layer before the ScrollLayer is displayed. Without this,
-        // children retain their default origin positions and escape the clip.
+        // Finish the column layout before asking ScrollLayer to calculate
+        // its initial offset. scrollToTop() is important here: changing the
+        // content height after ScrollLayer::create otherwise leaves its
+        // initial clipping offset stale until the first manual scroll.
         list->m_contentLayer->updateLayout();
-        // Column layout recenters children in the 380-wide content layer.
-        // Reapply the requested row center after layout: 173, not 190.
-        for (size_t i = 0; i < sources.size(); ++i) {
-            if (auto row = list->m_contentLayer->getChildByID(
-                fmt::format("emi-index-row-{}", i)
-            )) {
-                row->setPositionX(173.f);
-            }
-        }
         m_mainLayer->addChild(list, 2);
+        list->scrollToTop();
         m_list = list;
         }
 
@@ -1015,7 +1007,7 @@ namespace emi {
                     if (editor) editor->show();
                 });
                 add->setID("emi-index-add");
-                add->setScale(.65f);
+                add->setScale(.45f);
                 addMenu->addChild(add);
                 m_mainLayer->addChild(addMenu);
 
@@ -1028,7 +1020,7 @@ namespace emi {
                     refresh();
                 });
                 reload->setID("emi-index-refresh");
-                reload->setScale(.55f);
+                reload->setScale(.4f);
                 refreshMenu->addChild(reload);
                 m_mainLayer->addChild(refreshMenu);
             }
