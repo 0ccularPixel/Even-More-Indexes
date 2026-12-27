@@ -742,7 +742,7 @@ namespace emi {
                 m_editNames.push_back(name);
                 m_editURLs.push_back(api);
 
-                auto deleteIcon = CCSprite::createWithSpriteFrameName("delete-button.png");
+                CCNode* deleteIcon = CCSprite::createWithSpriteFrameName("delete-button.png");
                 if (!deleteIcon) deleteIcon = CCSprite::createWithSpriteFrameName("delete-button");
                 if (!deleteIcon) deleteIcon = CCLabelBMFont::create("X", "bigFont.fnt");
                 auto deleteButton = CCMenuItemExt::createSpriteExtra(deleteIcon, [this, i](auto) {
@@ -1007,7 +1007,7 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
                         if (!node) continue;
                         auto pos = node->getPosition();
                         auto label = typeinfo_cast<CCLabelBMFont*>(node);
-                        bool legacyLabel = label && label->getString() == "Alt. Index";
+                        bool legacyLabel = label && std::string(label->getString()) == "Alt. Index";
                         bool legacyToggle = typeinfo_cast<CCMenuItemToggler*>(node) &&
                             node->getID() != "emi-indexes-enabled-toggle" &&
                             std::abs(pos.x - 20.f) < 1.f && std::abs(pos.y - 45.f) < 1.f;
