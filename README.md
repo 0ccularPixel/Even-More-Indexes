@@ -12,10 +12,9 @@ A multi-source index manager for Geode's native mod browser. Add compatible inde
 - Add, edit, delete, pin and reorder up to 32 index sources.
 - Check API health and view compact connection indicators.
 - Import and export complete JSON backups through the platform file picker, preserving indexes, selection, pin order and supported EMI settings.
-- Cache each index website's ICO favicon as a PNG for its row icon.
 - Optional Mods-layer quick-access button with automatic browser refresh on exit.
 - Compact Tools tabs for Sharing, Order and Health; Developer tools appear when Developer Mode is enabled.
-- Configurable index icons and deletion confirmations.
+- Configurable deletion confirmations.
 - Independently filter unverified mods.
 ## Install
 
