@@ -1134,6 +1134,7 @@ namespace emi {
                 auto name = TextInput::create(230.f, "Display name");
                 name->setID(fmt::format("emi-index-name-{}", i));
                 name->setLabel("Name:");
+                name->getCaptionLabel()->setFont("goldFont.fnt");
                 name->setMaxCharCount(64);
                 name->setString(sources[i].name);
                 name->setPosition({125.f, 47.f});
