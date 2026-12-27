@@ -510,6 +510,9 @@ namespace emi {
             m_mainLayer->addChild(search);
 
             list->m_contentLayer->updateLayout();
+            auto browseBorders = createGeodeListBorders({394.f, 232.f});
+            browseBorders->setPosition({215.f, 167.f});
+            m_mainLayer->addChild(browseBorders, -1);
             m_mainLayer->addChild(list);
 
             auto close = CCMenuItemExt::createSpriteExtra(
@@ -704,6 +707,9 @@ namespace emi {
                 list->m_contentLayer->addChild(row);
             }
             list->m_contentLayer->updateLayout();
+            auto managerBorders = createGeodeListBorders({380.f, 232.f});
+            managerBorders->setPosition({210.f, 169.f});
+            m_mainLayer->addChild(managerBorders, -1);
             m_mainLayer->addChild(list);
             m_list = list;
         }
