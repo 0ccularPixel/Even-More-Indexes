@@ -1567,6 +1567,8 @@ class $modify(EvenMoreIndexesModsLayerHook, ModsLayer) {
     }
 }
 $on_mod(Loaded) {
+    CCSpriteFrameCache::sharedSpriteFrameCache()->addSpriteFramesWithFile("GJ_GameSheet03-uhd.plist");
+    CCSpriteFrameCache::sharedSpriteFrameCache()->addSpriteFramesWithFile("GJ_GameSheet04-uhd.plist");
     emi::load();
     web::WebRequestInterceptEvent().listen(
         [](std::string_view, web::WebRequest& req) {
