@@ -729,8 +729,8 @@ namespace emi {
             m_mainLayer->addChild(footer);
             m_footer = footer;
 
-            auto addIcon = CCSprite::createWithSpriteFrameName("add-mod-button.png");
-            if (!addIcon) addIcon = CCSprite::createWithSpriteFrameName("geode.loader/add-mod-button.png");
+            auto addIcon = CCSprite::createWithSpriteFrameName("geode.loader/add-mod-button.png");
+            if (!addIcon) addIcon = CCSprite::createWithSpriteFrameName("add-mod-button.png");
             CCMenuItemSpriteExtra* add = nullptr;
             if (addIcon) {
                 addIcon->setScale(.72f);
