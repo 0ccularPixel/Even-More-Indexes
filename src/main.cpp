@@ -928,7 +928,7 @@ namespace emi {
                 addButton("Connections", 105.f, 195.f, [] { copyDiagnosticsReport(); });
                 addButton("Active Health", 255.f, 195.f, [] { showSelectedHealth(); });
                 addButton("Open Active API", 105.f, 150.f, [] { openActiveAPI(); });
-            } }
+            }
         }
         bool init() {
             if (!Popup::init(360.f, 285.f)) return false;
