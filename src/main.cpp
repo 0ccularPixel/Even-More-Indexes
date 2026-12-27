@@ -278,6 +278,145 @@ namespace emi {
         }
     };
 
+
+    class BulkEditPopup : public Popup {
+        std::vector<TextInput*> m_names;
+        std::vector<TextInput*> m_repos;
+        std::vector<IndexSource> m_original;
+        std::function<void()> m_onSaved;
+        bool m_allowClose = false;
+
+        bool init(std::function<void()> onSaved) {
+            if (!Popup::init(440.f, 300.f)) return false;
+            m_onSaved = std::move(onSaved);
+            m_original = sources;
+            setTitle("Edit Indexes");
+            auto center = m_mainLayer->getContentWidth() / 2.f;
+
+            auto scroll = ScrollLayer::create(CCRect(15.f, 58.f, 410.f, 205.f), true, true);
+            scroll->m_contentLayer->setLayout(
+                ColumnLayout::create()->setGap(8.f)->setAxisReverse(true)
+            );
+
+            for (size_t i = 0; i < sources.size(); ++i) {
+                auto row = CCNode::create();
+                row->setContentSize({390.f, 76.f});
+
+                auto number = CCLabelBMFont::create(
+                    fmt::format("#{}", i + 1).c_str(), "goldFont.fnt"
+                );
+                number->setScale(.42f);
+                number->setAnchorPoint({0.f, .5f});
+                number->setPosition({4.f, 63.f});
+                row->addChild(number);
+
+                auto name = TextInput::create(365.f, "Display name");
+                name->setLabel("Name:");
+                name->setMaxCharCount(64);
+                name->setString(sources[i].name);
+                name->setPosition({195.f, 48.f});
+                row->addChild(name);
+
+                auto repo = TextInput::create(365.f, "https://github.com/owner/repository");
+                repo->setLabel("Repo:");
+                repo->setMaxCharCount(256);
+                repo->setCommonFilter(CommonFilter::Text);
+                repo->setString(sources[i].repo);
+                repo->setPosition({195.f, 12.f});
+                row->addChild(repo);
+
+                m_names.push_back(name);
+                m_repos.push_back(repo);
+                scroll->m_contentLayer->addChild(row);
+            }
+            scroll->m_contentLayer->updateLayout();
+            m_mainLayer->addChild(scroll);
+
+            auto footer = CCMenu::create();
+            footer->setPosition({center, 27.f});
+            footer->setLayout(RowLayout::create()->setGap(14.f));
+            footer->addChild(CCMenuItemExt::createSpriteExtra(
+                ButtonSprite::create("Cancel", "goldFont.fnt", "GJ_button_01.png", .6f),
+                [this](auto) { onClose(nullptr); }
+            ));
+            footer->addChild(CCMenuItemExt::createSpriteExtra(
+                ButtonSprite::create("Save", "goldFont.fnt", "GJ_button_01.png", .6f),
+                [this](auto) { saveAll(); }
+            ));
+            footer->updateLayout();
+            m_mainLayer->addChild(footer);
+            return true;
+        }
+
+        void saveAll() {
+            std::vector<IndexSource> updated = sources;
+            std::unordered_set<std::string> seen;
+            for (size_t i = 0; i < updated.size(); ++i) {
+                auto name = trim(m_names[i]->getString());
+                auto repo = normalizeGitHubRepo(m_repos[i]->getString());
+                auto key = repo;
+                std::transform(key.begin(), key.end(), key.begin(),
+                    [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+                if (name.empty() || name.size() > 64 || repo.empty()) {
+                    FLAlertLayer::create("Invalid Index", fmt::format("Index #{} needs a name and a valid GitHub repository URL.", i + 1), "OK")->show();
+                    return;
+                }
+                if (!seen.insert(key).second) {
+                    FLAlertLayer::create("Duplicate Index", fmt::format("Index #{} uses a repository that is already listed.", i + 1), "OK")->show();
+                    return;
+                }
+                updated[i].name = name;
+                updated[i].repo = repo;
+            }
+            sources = std::move(updated);
+            save();
+            m_allowClose = true;
+            Popup::onClose(nullptr);
+            if (m_onSaved) m_onSaved();
+        }
+
+        bool hasChanges() const {
+            if (m_names.size() != m_original.size() || m_repos.size() != m_original.size()) return true;
+            for (size_t i = 0; i < m_original.size(); ++i) {
+                if (m_names[i]->getString() != m_original[i].name ||
+                    m_repos[i]->getString() != m_original[i].repo) return true;
+            }
+            return false;
+        }
+
+        void onClose(CCObject* sender) override {
+            if (m_allowClose || m_names.empty()) {
+                Popup::onClose(sender);
+                return;
+            }
+            if (!hasChanges()) {
+                Popup::onClose(sender);
+                return;
+            }
+            createQuickPopup(
+                "Unsaved Changes",
+                "You have unsaved changes. Do you want to keep editing or discard them?",
+                "Keep Editing", "Discard",
+                [this](FLAlertLayer*, bool discard) {
+                    if (!discard) return;
+                    m_allowClose = true;
+                    Popup::onClose(nullptr);
+                }
+            );
+        }
+
+    public:
+        static BulkEditPopup* create(std::function<void()> onSaved) {
+            auto ret = new BulkEditPopup();
+            if (ret && ret->init(std::move(onSaved))) {
+                ret->autorelease();
+                return ret;
+            }
+            delete ret;
+            return nullptr;
+        }
+    };
+
     class IndexManagerPopup : public Popup {
         void refresh() {
             onClose(nullptr);
@@ -372,7 +511,7 @@ namespace emi {
                 ButtonSprite::create("Edit", "goldFont.fnt", "GJ_button_01.png", .6f),
                 [this](auto) {
                     if (sources.empty()) return;
-                    auto editor = SourceEditorPopup::create(selected, [] { IndexManagerPopup::create()->show(); });
+                    auto editor = BulkEditPopup::create([] { IndexManagerPopup::create()->show(); });
                     onClose(nullptr);
                     if (editor) editor->show();
                 }));
