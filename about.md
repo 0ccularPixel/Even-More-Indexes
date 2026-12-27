@@ -16,7 +16,7 @@ Even More Indexes lets you manage and switch between multiple Geode-compatible m
 - **Refresh** — reload the list and check each index's connection.
 - **Settings** — configure health checks, status labels and request timeout.
 - **Info** — view the connection-status legend, inspect selected-index HTTP/latency diagnostics, open/copy the active API URL, export/restore backups, and add built-in index presets.
-- **Tools** — open the health dashboard, copy a diagnostic report or an individual source, clean up confirmed Offline/Invalid sources, import an API origin or shared source from the clipboard, open the active API, add the EMI Example Index or Open Geode Index, sort alphabetically or by health, pin/unpin the selected source, pin all confirmed-online sources, move the selected source to the top of its group, clear all pins, or select Geode Official.
+- **Tools** — open the health dashboard, copy a diagnostic report or an individual source, clean up confirmed Offline/Invalid sources, import an API origin or shared source from the clipboard, open the active API, add the EMI Example Index or Open Geode Index, sort alphabetically or by health, pin/unpin the selected source, pin all confirmed-online sources, move the selected source to the top of its group, enable the selected custom source, disable custom routing, clear all pins, or select Geode Official.
 - **Bulk Edit** — edit the names and API origins of multiple sources together.
 - **Edit** — change an index's name, API origin or priority.
 - **Delete** — remove an index after confirmation.
