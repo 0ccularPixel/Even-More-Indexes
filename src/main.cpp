@@ -242,6 +242,22 @@ namespace emi {
         return !parsed.empty();
     }
 
+    static void addPreset(std::string const& name, std::string const& url) {
+        if (sourceAlreadyExists(url)) {
+            FLAlertLayer::create("Already Added", fmt::format("{} is already in your index list.", name), "OK")->show();
+            return;
+        }
+        if (sources.size() >= MAX_SOURCES) {
+            FLAlertLayer::create("Index Limit", "You can store up to 32 index sources. Remove one before adding a preset.", "OK")->show();
+            return;
+        }
+        sources.push_back({name, url, false, -1});
+        save();
+        FLAlertLayer::create("Preset Added",
+            fmt::format("{} was added. Press Refresh to show it in the manager.", name),
+            "OK")->show();
+    }
+
     static void copyActiveURL() {
         if (selected < 0 || selected >= static_cast<int>(sources.size())) {
             FLAlertLayer::create("No Active Index", "There is no selected index URL to copy.", "OK")->show();
@@ -743,7 +759,7 @@ namespace emi {
 
     class IndexInfoPopup : public Popup {
         bool init() {
-            if (!Popup::init(360.f, 250.f)) return false;
+            if (!Popup::init(360.f, 280.f)) return false;
             setTitle("Index Information");
             auto center = m_mainLayer->getContentWidth() / 2.f;
             auto addOption = [&](char const* label, float y, char const* title, char const* body) {
@@ -758,7 +774,7 @@ namespace emi {
                 menu->addChild(item);
                 m_mainLayer->addChild(menu);
             };
-            addOption("Health Checks", 166.f, "Index Health",
+            addOption("Health Checks", 196.f, "Index Health",
                 "The health checker requests a small mod-list response from each index.\n\n"
                 "<cg>Online</c>: the API responded and has registered mods.\n"
                 "<co>Partial</c>: reachable, but empty or reporting an API error.\n"
@@ -766,13 +782,13 @@ namespace emi {
                 "<c-AAAAAA>Invalid</c>: the response is not a compatible Geode API.\n"
                 "<c-AAAAAA>Paused</c>: health checks are disabled in mod settings.\n\n"
                 "Use Refresh to run the checks again. The timeout can be adjusted in Settings.");
-            addOption("Managing Indexes", 126.f, "Managing Indexes",
+            addOption("Managing Indexes", 156.f, "Managing Indexes",
                 "Use the checkbox to choose the active index. Add creates a new API source; Edit changes its name or API URL; Delete removes it.\n\n"
                 "The active source is used when the Custom toggle is enabled in the Filters menu.");
-            addOption("Pins & Priority", 86.f, "Pins & Priority",
+            addOption("Pins & Priority", 116.f, "Pins & Priority",
                 "Pinned indexes stay above unpinned indexes. Pinning moves a source into the pinned group; unpinning restores its previous unpinned position.\n\n"
                 "Use the arrow buttons to reorder indexes within their priority group.");
-            addOption("Compatibility", 46.f, "Index Compatibility",
+            addOption("Compatibility", 76.f, "Index Compatibility",
                 "Indexes must expose a Geode-compatible API at their HTTPS origin. Enter the API base URL only, for example: https://index.example.com\n\n"
                 "A website URL, repository URL, or URL containing an API path is not a valid API base URL.");
 
@@ -790,6 +806,18 @@ namespace emi {
                 [](auto) { restoreBackup(); }));
             actions->updateLayout();
             m_mainLayer->addChild(actions);
+
+            auto presets = CCMenu::create();
+            presets->setPosition({center, -17.f});
+            presets->setLayout(RowLayout::create()->setGap(8.f));
+            presets->addChild(CCMenuItemExt::createSpriteExtra(
+                ButtonSprite::create("Add Geode Official", "goldFont.fnt", "GJ_button_01.png", .46f),
+                [](auto) { addPreset("Geode Official", "https://api.geode-sdk.org"); }));
+            presets->addChild(CCMenuItemExt::createSpriteExtra(
+                ButtonSprite::create("Add Open Geode", "goldFont.fnt", "GJ_button_01.png", .46f),
+                [](auto) { addPreset("Open Geode Index", "https://open-geode.ir"); }));
+            presets->updateLayout();
+            m_mainLayer->addChild(presets);
             return true;
         }
     public:
@@ -1207,6 +1235,9 @@ namespace emi {
             if (auto infoMenu = m_mainLayer->getChildByID("emi-index-info-menu")) {
                 m_mainLayer->removeChild(infoMenu, true);
             }
+            if (auto bulkMenu = m_mainLayer->getChildByID("emi-index-bulk-menu")) {
+                m_mainLayer->removeChild(bulkMenu, true);
+            }
             auto footer = CCMenu::create();
             footer->setID("emi-index-manager-footer");
             footer->setPosition({m_mainLayer->getContentWidth() / 2.f, 22.f});
@@ -1229,6 +1260,20 @@ namespace emi {
             if (!m_editMode) {
                 // Keep Add at the bottom-right and Refresh at the bottom-left;
                 // they are independent buttons rather than a combined right-side group.
+                auto bulkMenu = CCMenu::create();
+                bulkMenu->setID("emi-index-bulk-menu");
+                bulkMenu->setPosition({388.f, 7.f});
+                auto bulkIcon = CCSprite::createWithSpriteFrameName("GJ_editBtn_001.png");
+                auto bulk = CCMenuItemExt::createSpriteExtra(bulkIcon, [this](auto) {
+                    auto popup = BulkEditPopup::create([this] { refresh(); });
+                    if (popup) popup->show();
+                });
+                bulk->setID("emi-index-bulk-edit");
+                if (bulkIcon) bulkIcon->setScale(.34f);
+                bulk->m_scaleMultiplier = 1.25f;
+                bulkMenu->addChild(bulk);
+                m_mainLayer->addChild(bulkMenu);
+
                 auto addMenu = CCMenu::create();
                 addMenu->setID("emi-index-add-menu");
                 addMenu->setPosition({417.f, 7.f});
