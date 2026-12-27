@@ -88,9 +88,19 @@ namespace emi {
         if (selected < 0 || selected >= static_cast<int>(sources.size())) selected = 0;
         enabled = Mod::get()->getSavedValue<bool>("even-more-enabled", false);
         unverified = Mod::get()->getSavedValue<bool>("unverified-enabled", false);
-        // These filters are mutually exclusive; repair stale or manually edited saved state.
-        if (enabled && Mod::get()->getSavedValue<bool>("alt-index-enabled", false)) {
+        // The legacy Alt. Index toggle is now managed by EMI's source list.
+        // If the companion Alt. Index mod is installed, ensure its index exists
+        // in the list and disable its old independent routing toggle.
+        if (Loader::get()->isModLoaded("lil2kki.open-geode-index-2.2091")) {
+            auto exists = std::any_of(sources.begin(), sources.end(), [](IndexSource const& source) {
+                return source.apiURL == "https://open-geode.ir";
+            });
+            if (!exists) {
+                sources.insert(sources.begin(), {"Open Geode Index", "https://open-geode.ir", true});
+                if (selected >= 0) ++selected;
+            }
             Mod::get()->setSavedValue("alt-index-enabled", false);
+            save();
         }
     }
 
@@ -622,8 +632,6 @@ namespace emi {
         std::string endpoint;
         if (enabled && selected >= 0 && selected < static_cast<int>(sources.size())) {
             endpoint = sources[selected].apiURL;
-        } else if (Mod::get()->getSavedValue<bool>("alt-index-enabled", false)) {
-            endpoint = "https://open-geode.ir";
         } else {
             return;
         }
@@ -636,7 +644,7 @@ namespace emi {
         if (enabled && selected >= 0 && selected < static_cast<int>(sources.size())) {
             return sources[selected].apiURL == "https://open-geode.ir";
         }
-        return Mod::get()->getSavedValue<bool>("alt-index-enabled", false);
+        return false;
     }
 
     static void applyUnverified(web::WebRequest& req, std::string& url) {
@@ -699,25 +707,6 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
         manager->setScale(.55f);
         manager->setPosition({78.f, 70.f});
         m_buttonMenu->addChild(manager);
-
-        auto alt = CCMenuItemExt::createTogglerWithStandardSprites(.6f,
-            [](CCMenuItemToggler* item) {
-                bool state = !Mod::get()->getSavedValue<bool>("alt-index-enabled", false);
-                Mod::get()->setSavedValue("alt-index-enabled", state);
-                if (state) {
-                    emi::enabled = false;
-                    emi::save();
-                }
-            });
-        alt->toggle(Mod::get()->getSavedValue<bool>("alt-index-enabled", false));
-        alt->setPosition({20.f, 45.f});
-        m_buttonMenu->addChild(alt);
-
-        auto altLabel = CCLabelBMFont::create("Alt. Index", "bigFont.fnt");
-        altLabel->setScale(.325f);
-        altLabel->setAnchorPoint({0.f, .5f});
-        altLabel->setPosition({32.f, 45.f});
-        m_buttonMenu->addChild(altLabel);
 
         auto unv = CCMenuItemExt::createTogglerWithStandardSprites(.6f,
             [](CCMenuItemToggler* item) {
