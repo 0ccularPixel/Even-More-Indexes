@@ -1056,9 +1056,9 @@ namespace emi {
             };
             if (m_tab == 0) {
                 addButton("Copy Source", 105.f, 195.f, [] { copySelectedSource(); });
-                addButton("Import", 255.f, 195.f, [] { addSourceFromClipboard(); });
-                addButton("Export Backup", 105.f, 150.f, [] { exportBackup(); });
-                addButton("Restore Backup", 255.f, 150.f, [] { restoreBackup(); });
+                addButton("Import JSON", 255.f, 195.f, [] { importBackupFromFile(); });
+                addButton("Export JSON", 105.f, 150.f, [] { exportBackupToFile(); });
+                addButton("Restore Backup", 255.f, 150.f, [] { importBackupFromFile(); });
                 addButton("Open API", 105.f, 105.f, [] { openActiveAPI(); });
                 addButton("Copy URL", 255.f, 105.f, [] { copyActiveURL(); });
             } else if (m_tab == 1) {
@@ -1766,6 +1766,9 @@ namespace emi {
             auto info = CCMenuItemExt::createSpriteExtra(infoIcon, [this](auto) {
                 if (auto existing = m_mainLayer->getChildByID("emi-index-info-panel")) {
                     existing->removeFromParent();
+                    if (auto button = m_mainLayer->getChildByID("emi-index-info")) {
+                        button->runAction(CCScaleTo::create(.12f, .39f));
+                    }
                     return;
                 }
                 if (auto button = m_mainLayer->getChildByID("emi-index-info")) {
