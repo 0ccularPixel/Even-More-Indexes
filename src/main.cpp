@@ -370,24 +370,24 @@ namespace emi {
 
         bool init(std::function<void()> onReturn) {
             m_onReturn = std::move(onReturn);
-            if (!Popup::init(380.f, 330.f)) return false;
+            if (!Popup::init(380.f, 350.f)) return false;
             setTitle("Browse Indexes");
 
             auto intro = CCLabelBMFont::create(
                 "Discover indexes and add them to your list", "bigFont.fnt");
             intro->setScale(.38f);
             intro->setOpacity(210);
-            intro->setPosition({190.f, 285.f});
+            intro->setPosition({190.f, 315.f});
             m_mainLayer->addChild(intro);
 
             auto section = CCLabelBMFont::create("FEATURED INDEXES", "goldFont.fnt");
             section->setScale(.42f);
             section->setAnchorPoint({0.f, .5f});
-            section->setPosition({20.f, 258.f});
+            section->setPosition({20.f, 282.f});
             m_mainLayer->addChild(section);
 
-            auto list = ScrollLayer::create(CCSize{344.f, 210.f}, true, true);
-            list->setPosition({190.f, 145.f});
+            auto list = ScrollLayer::create(CCSize{344.f, 200.f}, true, true);
+            list->setPosition({190.f, 135.f});
             list->setID("emi-browse-scroll-frame");
             list->m_contentLayer->setPosition({0.f, 0.f});
             list->m_contentLayer->setID("emi-browse-scroll-content");
@@ -410,6 +410,7 @@ namespace emi {
                 }
             };
 
+            std::vector<std::pair<Ref<CCNode>, std::string>> searchableRows;
             for (auto const& entry : featured) {
                 auto row = CCNode::create();
                 row->setAnchorPoint({0.f, 0.f});
@@ -487,8 +488,28 @@ namespace emi {
                 menu->setContentSize({344.f, 91.f});
                 menu->addChild(action);
                 row->addChild(menu, 4);
+                std::string searchable = std::string(entry.name) + " " + entry.description + " " + entry.category + " " + entry.url;
+                std::transform(searchable.begin(), searchable.end(), searchable.begin(),
+                    [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+                searchableRows.emplace_back(Ref<CCNode>(row), std::move(searchable));
                 list->m_contentLayer->addChild(row);
             }
+
+            auto search = TextInput::create(310.f, "Search indexes...");
+            search->setID("emi-browse-search");
+            search->setMaxCharCount(64);
+            search->setCommonFilter(CommonFilter::Text);
+            search->setPosition({190.f, 250.f});
+            search->setCallback([searchableRows, content = Ref<CCNode>(list->m_contentLayer)](std::string const& value) mutable {
+                auto query = value;
+                std::transform(query.begin(), query.end(), query.begin(),
+                    [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+                for (auto const& [row, searchable] : searchableRows) {
+                    if (row) row->setVisible(query.empty() || searchable.find(query) != std::string::npos);
+                }
+                if (content) content->updateLayout();
+            });
+            m_mainLayer->addChild(search);
 
             list->m_contentLayer->updateLayout();
             m_mainLayer->addChild(list);
@@ -501,7 +522,7 @@ namespace emi {
                     if (returnToManager) returnToManager();
                 });
             auto footer = CCMenu::create();
-            footer->setPosition({190.f, 24.f});
+            footer->setPosition({190.f, 19.f});
             footer->addChild(close);
             m_mainLayer->addChild(footer);
             return true;
