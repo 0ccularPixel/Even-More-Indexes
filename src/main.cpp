@@ -431,7 +431,7 @@ namespace emi {
                     "https://emi-index.0ccularpixel.workers.dev",
                     "A test index showcasing OccularPixel mods and API compatibility.",
                     "TEST INDEX",
-                    ""
+                    "https://emi-index.0ccularpixel.workers.dev/favicon.ico"
                 }
             };
 
