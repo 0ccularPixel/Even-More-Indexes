@@ -453,7 +453,11 @@ namespace emi {
                 m_mainLayer->removeChild(m_list);
                 m_list = nullptr;
             }
-        auto list = ScrollLayer::create(CCRect(20.f, 55.f, 320.f, 170.f), true, true);
+        // ScrollLayer's CCRect overload treats the rectangle as the frame's
+        // geometry, while the size overload creates a clean local clipping frame.
+        // Position that frame explicitly in the popup's coordinate space.
+        auto list = ScrollLayer::create(CCSize{320.f, 170.f}, true, true);
+        list->setPosition({180.f, 149.f});
         list->m_contentLayer->setLayout(ScrollLayer::createDefaultListLayout(7.f));
 
         for (size_t i = 0; i < sources.size(); ++i) {
