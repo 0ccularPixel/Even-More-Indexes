@@ -341,10 +341,13 @@ namespace emi {
     static bool initFullscreenIndexLayer(CCLayer* layer, CCNode*& content, float designWidth, float designHeight, char const* title) {
         if (!layer || !layer->CCLayer::init()) return false;
         auto win = CCDirector::sharedDirector()->getWinSize();
-        auto dim = CCLayerColor::create(ccc4(5, 9, 14, 190), win.width, win.height);
-        layer->addChild(dim, -10);
-        auto scale = std::min((win.width - 36.f) / designWidth, (win.height - 36.f) / designHeight);
-        scale = std::max(.72f, scale);
+        // EMI screens are hosted in their own pushed scene, not drawn over
+        // the Geode ModsLayer / current gameplay scene.
+        auto background = CCLayerColor::create(ccc4(18, 23, 30, 255), win.width, win.height);
+        background->setPosition({0.f, 0.f});
+        layer->addChild(background, -10);
+        auto scale = std::min((win.width - 24.f) / designWidth, (win.height - 24.f) / designHeight);
+        scale = std::clamp(scale, .5f, 1.f);
         auto root = CCNode::create();
         root->setContentSize({designWidth, designHeight});
         root->setPosition({win.width / 2.f, win.height / 2.f});
@@ -557,8 +560,15 @@ namespace emi {
         }
 
     public:
-        void show() { if (auto scene = CCScene::get()) scene->addChild(this, 10000); }
-        void onClose(CCObject*) { removeFromParentAndCleanup(true); }
+        void show() {
+            auto scene = CCScene::create();
+            scene->setID("emi-index-manager-scene");
+            scene->addChild(this);
+            CCDirector::sharedDirector()->pushScene(scene);
+        }
+        void onClose(CCObject*) {
+            if (auto director = CCDirector::sharedDirector()) director->popScene();
+        }
         static BrowseIndexesLayer* create(std::function<void()> onReturn) {
             auto ret = new BrowseIndexesLayer();
             if (ret && ret->init(std::move(onReturn))) { ret->autorelease(); return ret; }
@@ -792,8 +802,15 @@ namespace emi {
             return true;
         }
     public:
-        void show() { if (auto scene = CCScene::get()) scene->addChild(this, 10000); }
-        void onClose(CCObject*) { removeFromParentAndCleanup(true); }
+        void show() {
+            auto scene = CCScene::create();
+            scene->setID("emi-index-browse-scene");
+            scene->addChild(this);
+            CCDirector::sharedDirector()->pushScene(scene);
+        }
+        void onClose(CCObject*) {
+            if (auto director = CCDirector::sharedDirector()) director->popScene();
+        }
         static IndexManagerLayer* create() {
             auto ret = new IndexManagerLayer();
             if (ret && ret->init()) { ret->autorelease(); return ret; }
