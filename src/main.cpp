@@ -133,6 +133,10 @@ namespace emi {
         TextInput* m_priority = nullptr;
         int m_editIndex = -1;
         std::function<void()> m_onSaved;
+        std::string m_originalName;
+        std::string m_originalRepo;
+        std::string m_originalPriority;
+        bool m_allowClose = false;
 
         bool init(int editIndex, std::function<void()> onSaved) {
             if (!Popup::init(330.f, 250.f)) return false;
@@ -168,6 +172,9 @@ namespace emi {
             } else {
                 m_priority->setString(std::to_string(sources.size() + 1));
             }
+            m_originalName = m_name->getString();
+            m_originalRepo = m_repo->getString();
+            m_originalPriority = m_priority->getString();
 
             auto menu = CCMenu::create();
             menu->setPosition({center + 65.f, 50.f});
@@ -229,8 +236,33 @@ namespace emi {
                 else if (selected >= priority - 1) ++selected;
             }
             save();
+            m_allowClose = true;
             onClose(nullptr);
             if (m_onSaved) m_onSaved();
+        }
+
+        void onClose(CCObject* sender) override {
+            if (m_allowClose || !m_name || !m_repo || !m_priority) {
+                Popup::onClose(sender);
+                return;
+            }
+            bool changed = m_name->getString() != m_originalName ||
+                m_repo->getString() != m_originalRepo ||
+                m_priority->getString() != m_originalPriority;
+            if (!changed) {
+                Popup::onClose(sender);
+                return;
+            }
+            createQuickPopup(
+                "Unsaved Changes",
+                "You have unsaved changes. Do you want to keep editing or discard them?",
+                "Keep Editing", "Discard",
+                [this](FLAlertLayer*, bool discard) {
+                    if (!discard) return;
+                    m_allowClose = true;
+                    Popup::onClose(nullptr);
+                }
+            );
         }
 
     public:
