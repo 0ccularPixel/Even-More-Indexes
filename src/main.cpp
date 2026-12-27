@@ -1400,7 +1400,7 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
         auto settingsIcon = CCSprite::createWithSpriteFrameName("GJ_optionsBtn_001.png");
         auto settings = CCMenuItemExt::createSpriteExtra(
             settingsIcon,
-            [](auto) { openSettingsPopup(Mod::get()); });
+            [](auto) { emi::openManager(); });
         settings->setID("emi-indexes-entry");
         settingsIcon->setScale(.32f);
         settings->m_scaleMultiplier = 1.32f;
