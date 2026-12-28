@@ -1609,7 +1609,9 @@ namespace emi {
             };
 
             // Bottom-left pair: larger native sprites, aligned to the same baseline.
-            addButton(bottomLeft, "emi-index-refresh", "GJ_updateBtn_001.png",
+            auto refreshFrame = CCSpriteFrameCache::sharedSpriteFrameCache()->spriteFrameByName("GJ_updateBtn_001.png")
+                ? "GJ_updateBtn_001.png" : "GJ_reloadBtn_001.png";
+            addButton(bottomLeft, "emi-index-refresh", refreshFrame,
                 {20.f, 12.f}, 1.0f, 1.12f, [this] { this->refresh(); });
             addButton(bottomLeft, "emi-index-settings", "GJ_optionsBtn_001.png",
                 {76.f, 12.f}, 1.0f, 1.12f, [] { openSettingsPopup(Mod::get()); });
