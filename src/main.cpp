@@ -1237,42 +1237,63 @@ namespace emi {
         std::function<void(int)> m_onSelect;
         bool init(std::string title,std::vector<std::pair<std::string,int>> choices,int selected,bool multi,std::function<void(int)> onSelect) {
             m_choices=std::move(choices);m_selected=selected;m_multi=multi;m_onSelect=std::move(onSelect);
-            auto height=std::max(220.f,92.f+static_cast<float>(m_choices.size())*36.f);
-            if(!Popup::init(300.f,height))return false;
+            if(!Popup::init(300.f,230.f))return false;
             setTitle(title);
-            auto menu=CCMenu::create();menu->setPosition({0.f,0.f});m_mainLayer->addChild(menu);
-            float y=height-65.f;
+            auto scroll=ScrollLayer::create(CCSize{260.f,132.f},true,true);
+            scroll->setID("emi-tag-scroll");
+            scroll->setPosition({20.f,48.f});
+            auto stencil=NineSlice::create("geode.loader/black-square.png");
+            if(stencil){stencil->setContentSize({260.f,132.f});scroll->setStencil(stencil);}
+            scroll->m_contentLayer->setAnchorPoint({0.f,0.f});
+            scroll->m_contentLayer->setContentWidth(260.f);
+            scroll->m_contentLayer->setLayout(ColumnLayout::create()->setGap(4.f));
             for(auto const& choice:m_choices) {
                 int value=choice.second;
                 bool active=m_multi?activeIndexTags.count(value)!=0:value==m_selected;
+                auto row=CCNode::create();
+                row->setAnchorPoint({0.f,0.f});
+                row->setContentSize({260.f,31.f});
+                auto menu=CCMenu::create();
+                menu->setPosition({0.f,0.f});
                 auto bg=NineSlice::create("GJ_button_01-uhd.png");
                 if(!bg)continue;
-                bg->setContentSize({244.f,31.f});
+                bg->setContentSize({244.f,29.f});
                 bg->setOpacity(active?255:175);
                 if(active)bg->setColor({125,190,255});
                 auto item=CCMenuItemExt::createSpriteExtra(bg,[this,value,bg](auto) {
                     if(m_multi) {
                         if(activeIndexTags.count(value))activeIndexTags.erase(value);else activeIndexTags.insert(value);
                         bool now=activeIndexTags.count(value)!=0;
-                        bg->setOpacity(now?255:175);bg->setColor(now?ccColor3B{125,190,255}:ccColor3B{255,255,255});
+                        bg->setOpacity(now?255:175);
+                        bg->setColor(now?ccColor3B{125,190,255}:ccColor3B{255,255,255});
                     } else {
                         m_selected=value;
-                        // Refresh the popup's tag state without closing it.
-                        if(m_onSelect)m_onSelect(value);
-                        return;
                     }
                     if(m_onSelect)m_onSelect(value);
                 });
-                item->setPosition({150.f,y});
-                char const* frame=value==1?"geode.loader/pin.png":value==2?"geode.loader/globe.png":nullptr;
+                item->setPosition({130.f,15.5f});
+                char const* frame=nullptr;
+                if(value==1) frame="geode.loader/pin.png";
+                else if(value==2) frame="geode.loader/globe.png";
+                else if(value==4) frame="GJ_deleteIcon_001.png";
+                else if(value==5) frame="GJ_infoIcon_001.png";
+                else if(value==6) frame="GJ_starBtn_001.png";
                 if(frame) {
                     auto icon=CCSprite::createWithSpriteFrameName(frame);
-                    if(icon){icon->setScale(.43f);icon->setPosition({20.f,15.5f});bg->addChild(icon,2);}
+                    if(icon){icon->setScale(.38f);icon->setPosition({20.f,14.5f});bg->addChild(icon,2);}
                 }
                 auto label=CCLabelBMFont::create(choice.first.c_str(),"bigFont.fnt");
-                label->setScale(.40f);label->setAnchorPoint({0.f,.5f});label->setPosition({frame?37.f:18.f,15.5f});bg->addChild(label,2);
-                menu->addChild(item);y-=36.f;
+                label->setScale(.38f);
+                label->setAnchorPoint({0.f,.5f});
+                label->setPosition({frame?37.f:18.f,14.5f});
+                bg->addChild(label,2);
+                menu->addChild(item);
+                row->addChild(menu);
+                scroll->m_contentLayer->addChild(row);
             }
+            scroll->m_contentLayer->updateLayout();
+            scroll->scrollToTop();
+            m_mainLayer->addChild(scroll);
             return true;
         }
     public:
