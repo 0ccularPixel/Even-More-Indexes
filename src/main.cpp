@@ -1572,8 +1572,8 @@ namespace emi {
                 if (auto node = m_mainLayer->getChildByID(id)) m_mainLayer->removeChild(node, true);
             }
 
-            // Keep exactly three menu parents; button positions below are relative
-            // to their group so their visible sprites and touch targets stay aligned.
+            // Match the reference layout: controls sit directly on the popup's
+            // bottom corners, while the standard GD info button sits top-right.
             auto bottomLeft = CCMenu::create();
             bottomLeft->setID("emi-index-bottom-left-menu");
             bottomLeft->setPosition({0.f, 0.f});
@@ -1581,7 +1581,7 @@ namespace emi {
 
             auto bottomRight = CCMenu::create();
             bottomRight->setID("emi-index-bottom-right-menu");
-            bottomRight->setPosition({303.f, -5.f});
+            bottomRight->setPosition({0.f, 0.f});
             m_mainLayer->addChild(bottomRight);
 
             auto topRight = CCMenu::create();
@@ -1608,62 +1608,40 @@ namespace emi {
                 return item;
             };
 
-            // Recenter the sprite inside its explicitly-sized item. Previously
-            // the enlarged frame retained its atlas origin, so it drifted away
-            // from the actual menu button/hitbox.
+            // Bottom-left pair: larger native sprites, aligned to the same baseline.
+            addButton(bottomLeft, "emi-index-refresh", "GJ_updateBtn_001.png",
+                {20.f, 12.f}, 1.0f, 1.12f, [this] { this->refresh(); });
             addButton(bottomLeft, "emi-index-settings", "GJ_optionsBtn_001.png",
-                {25.f, 27.f}, .58f, 1.25f, [] { openSettingsPopup(Mod::get()); });
+                {76.f, 12.f}, 1.0f, 1.12f, [] { openSettingsPopup(Mod::get()); });
 
-            auto refreshFrame = CCSpriteFrameCache::sharedSpriteFrameCache()->spriteFrameByName("GJ_updateBtn_001.png")
-                ? "GJ_updateBtn_001.png" : "GJ_reloadBtn_001.png";
-            addButton(bottomLeft, "emi-index-refresh", refreshFrame,
-                {72.f, 27.f}, .58f, 1.25f, [this] { this->refresh(); });
-
-            // The bottom-right group is anchored at the original button cluster.
-            // Tools sits just left of the add button; file actions retain their
-            // requested shared x offset and are vertically separated.
+            // Bottom-right cluster, ordered exactly like the edited reference.
             addButton(bottomRight, "emi-index-tools", "sideBtn_config_001.png",
-                {5.f, 12.f}, .92f, 1.35f, [] {
+                {305.f, 12.f}, .95f, 1.15f, [] {
                     auto popup = IndexToolsPopup::create();
                     if (popup) popup->show();
                 });
-
             addButton(bottomRight, "emi-index-import", "GJ_importBtn_001.png",
-                {-6.f, 82.f}, 2.35f, 1.12f, [] { importBackupFromFile(); });
+                {339.f, 12.f}, .95f, 1.15f, [] { importBackupFromFile(); });
             addButton(bottomRight, "emi-index-export", "GJ_exportBtn_001.png",
-                {-6.f, 12.f}, 2.35f, 1.12f, [] { exportBackupToFile(); });
-
+                {375.f, 12.f}, .95f, 1.15f, [] { exportBackupToFile(); });
             addButton(bottomRight, "emi-index-add", "geode.loader/file-add.png",
-                {92.f, 12.f}, 1.15f, 1.25f, [this] {
+                {418.f, 12.f}, 1.1f, 1.12f, [this] {
                     auto editor = SourceEditorPopup::create(-1, [this] { this->refresh(); });
                     if (editor) editor->show();
                 });
 
-            // The info button's requested position is in popup coordinates, not
-            // offset again by a second parent-menu origin.
-            auto info = addButton(topRight, "emi-index-info", "GJ_infoIcon_001.png",
-                {48.f, 24.f}, .39f, 1.2f, [this] {
-                    if (auto existing = m_mainLayer->getChildByID("emi-index-info-panel")) {
-                        existing->removeFromParent();
-                        if (auto button = m_mainLayer->getChildByID("emi-index-info")) {
-                            button->runAction(CCScaleTo::create(.12f, .39f));
-                        }
-                        return;
-                    }
-                    if (auto button = m_mainLayer->getChildByID("emi-index-info")) {
-                        button->runAction(CCScaleTo::create(.12f, .46f));
-                    }
-                    auto panel = IndexInfoPanel::create([this] {
-                        if (auto button = m_mainLayer->getChildByID("emi-index-info")) {
-                            button->runAction(CCScaleTo::create(.12f, .39f));
-                        }
-                    });
-                    if (panel) {
-                        panel->setID("emi-index-info-panel");
-                        panel->setPosition({255.f, 175.f});
-                        m_mainLayer->addChild(panel, 20);
-                    }
-                });
+            // Use Geometry Dash's own InfoAlertButton. It renders the familiar
+            // blue information icon and opens the standard in-game info popup.
+            auto info = InfoAlertButton::create(
+                "Even More Indexes",
+                "Manage additional Geode indexes from one place. Select an index to use it, pin indexes to keep them at the top, and reorder or edit your sources. The status indicator shows whether an index API is online. Use the tools menu for index utilities, and import or export a JSON backup to transfer your configuration.",
+                1.0f
+            );
+            if (info) {
+                info->setID("emi-index-info");
+                info->setPosition({418.f, 278.f});
+                topRight->addChild(info);
+            }
         }
         bool init() {
             if (!Popup::init(420.f, 280.f)) return false;
