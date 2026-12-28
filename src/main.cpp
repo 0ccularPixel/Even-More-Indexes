@@ -1572,7 +1572,8 @@ namespace emi {
                 if (auto node = m_mainLayer->getChildByID(id)) m_mainLayer->removeChild(node, true);
             }
 
-            // Three grouped menus keep the hierarchy tidy in DevTools.
+            // Keep exactly three menu parents; button positions below are relative
+            // to their group so their visible sprites and touch targets stay aligned.
             auto bottomLeft = CCMenu::create();
             bottomLeft->setID("emi-index-bottom-left-menu");
             bottomLeft->setPosition({0.f, 0.f});
@@ -1580,12 +1581,12 @@ namespace emi {
 
             auto bottomRight = CCMenu::create();
             bottomRight->setID("emi-index-bottom-right-menu");
-            bottomRight->setPosition({0.f, 0.f});
+            bottomRight->setPosition({303.f, -5.f});
             m_mainLayer->addChild(bottomRight);
 
             auto topRight = CCMenu::create();
             topRight->setID("emi-index-top-right-menu");
-            topRight->setPosition({321.f, 228.f});
+            topRight->setPosition({0.f, 0.f});
             m_mainLayer->addChild(topRight);
 
             auto addButton = [](CCMenu* menu, char const* id, char const* frame,
@@ -1597,106 +1598,72 @@ namespace emi {
                 if (icon) {
                     icon->setScale(iconScale);
                     auto size = icon->getContentSize();
-                    item->setContentSize({std::max(16.f, size.width * iconScale * hitboxScale),
-                                          std::max(16.f, size.height * iconScale * hitboxScale)});
-                    icon->setPosition({item->getContentSize().width / 2.f, item->getContentSize().height / 2.f});
+                    auto width = std::max(16.f, size.width * iconScale * hitboxScale);
+                    auto height = std::max(16.f, size.height * iconScale * hitboxScale);
+                    item->setContentSize({width, height});
+                    icon->setPosition({width / 2.f, height / 2.f});
                 }
                 item->setPosition(position);
                 menu->addChild(item);
                 return item;
             };
 
-            auto refreshIcon = CCSprite::createWithSpriteFrameName("GJ_updateBtn_001.png");
-            if (!refreshIcon) refreshIcon = CCSprite::createWithSpriteFrameName("GJ_reloadBtn_001.png");
-            auto refresh = CCMenuItemExt::createSpriteExtra(refreshIcon, [this](auto) { this->refresh(); });
-            refresh->setID("emi-index-refresh");
-            if (refreshIcon) refreshIcon->setScale(.58f);
-            refresh->setPosition({72.f, 27.f});
-            refresh->setContentSize({30.f, 30.f});
-            bottomLeft->addChild(refresh);
+            // Recenter the sprite inside its explicitly-sized item. Previously
+            // the enlarged frame retained its atlas origin, so it drifted away
+            // from the actual menu button/hitbox.
+            addButton(bottomLeft, "emi-index-settings", "GJ_optionsBtn_001.png",
+                {25.f, 27.f}, .58f, 1.25f, [] { openSettingsPopup(Mod::get()); });
 
-            auto settingsIcon = CCSprite::createWithSpriteFrameName("GJ_optionsBtn_001.png");
-            auto settings = CCMenuItemExt::createSpriteExtra(settingsIcon, [](auto) { openSettingsPopup(Mod::get()); });
-            settings->setID("emi-index-settings");
-            if (settingsIcon) settingsIcon->setScale(.58f);
-            settings->setPosition({28.f, 27.f});
-            settings->setContentSize({30.f, 30.f});
-            bottomLeft->addChild(settings);
+            auto refreshFrame = CCSpriteFrameCache::sharedSpriteFrameCache()->spriteFrameByName("GJ_updateBtn_001.png")
+                ? "GJ_updateBtn_001.png" : "GJ_reloadBtn_001.png";
+            addButton(bottomLeft, "emi-index-refresh", refreshFrame,
+                {72.f, 27.f}, .58f, 1.25f, [this] { this->refresh(); });
 
-            // Tools uses the exact side-button config frame from GameSheet03.
+            // The bottom-right group is anchored at the original button cluster.
+            // Tools sits just left of the add button; file actions retain their
+            // requested shared x offset and are vertically separated.
             addButton(bottomRight, "emi-index-tools", "sideBtn_config_001.png",
-                {275.f, 27.f}, .68f, 1.35f, [] {
+                {5.f, 12.f}, .92f, 1.35f, [] {
                     auto popup = IndexToolsPopup::create();
                     if (popup) popup->show();
                 });
 
-            // Both file actions are grouped under the bottom-right menu. Their
-            // larger touch areas are deliberately separated vertically.
-            auto importIcon = CCSprite::createWithSpriteFrameName("GJ_importBtn_001.png");
-            auto importItem = CCMenuItemExt::createSpriteExtra(importIcon, [](auto) { importBackupFromFile(); });
-            importItem->setID("emi-index-import");
-            if (importIcon) {
-                importIcon->setScale(.58f);
-                auto size = importIcon->getContentSize();
-                importItem->setContentSize({std::max(28.f, size.width * .58f), std::max(28.f, size.height * .58f)});
-                importIcon->setPosition({importItem->getContentSize().width / 2.f, importItem->getContentSize().height / 2.f});
-            }
-            importItem->setPosition({315.f, 27.f});
-            bottomRight->addChild(importItem);
+            addButton(bottomRight, "emi-index-import", "GJ_importBtn_001.png",
+                {-6.f, 82.f}, 2.35f, 1.12f, [] { importBackupFromFile(); });
+            addButton(bottomRight, "emi-index-export", "GJ_exportBtn_001.png",
+                {-6.f, 12.f}, 2.35f, 1.12f, [] { exportBackupToFile(); });
 
-            auto exportIcon = CCSprite::createWithSpriteFrameName("GJ_exportBtn_001.png");
-            auto exportItem = CCMenuItemExt::createSpriteExtra(exportIcon, [](auto) { exportBackupToFile(); });
-            exportItem->setID("emi-index-export");
-            if (exportIcon) {
-                exportIcon->setScale(.58f);
-                auto size = exportIcon->getContentSize();
-                exportItem->setContentSize({std::max(28.f, size.width * .58f), std::max(28.f, size.height * .58f)});
-                exportIcon->setPosition({exportItem->getContentSize().width / 2.f, exportItem->getContentSize().height / 2.f});
-            }
-            exportItem->setPosition({355.f, 27.f});
-            bottomRight->addChild(exportItem);
+            addButton(bottomRight, "emi-index-add", "geode.loader/file-add.png",
+                {92.f, 12.f}, 1.15f, 1.25f, [this] {
+                    auto editor = SourceEditorPopup::create(-1, [this] { this->refresh(); });
+                    if (editor) editor->show();
+                });
 
-            auto addIcon = CCSprite::createWithSpriteFrameName("geode.loader/file-add.png");
-            auto add = CCMenuItemExt::createSpriteExtra(addIcon, [this](auto) {
-                auto editor = SourceEditorPopup::create(-1, [this] { this->refresh(); });
-                if (editor) editor->show();
-            });
-            add->setID("emi-index-add");
-            if (addIcon) addIcon->setScale(.72f);
-            add->setContentSize({30.f, 30.f});
-            add->setPosition({395.f, 27.f});
-            bottomRight->addChild(add);
-
-            // Top-right group is anchored so its child sits at the requested
-            // local coordinate (48, 24), retaining the manager's top-right placement.
-            auto infoIcon = CCSprite::createWithSpriteFrameName("GJ_infoIcon_001.png");
-            auto info = CCMenuItemExt::createSpriteExtra(infoIcon, [this](auto) {
-                if (auto existing = m_mainLayer->getChildByID("emi-index-info-panel")) {
-                    existing->removeFromParent();
-                    if (auto button = m_mainLayer->getChildByID("emi-index-info")) {
-                        button->runAction(CCScaleTo::create(.12f, 1.f));
+            // The info button's requested position is in popup coordinates, not
+            // offset again by a second parent-menu origin.
+            auto info = addButton(topRight, "emi-index-info", "GJ_infoIcon_001.png",
+                {48.f, 24.f}, .39f, 1.2f, [this] {
+                    if (auto existing = m_mainLayer->getChildByID("emi-index-info-panel")) {
+                        existing->removeFromParent();
+                        if (auto button = m_mainLayer->getChildByID("emi-index-info")) {
+                            button->runAction(CCScaleTo::create(.12f, .39f));
+                        }
+                        return;
                     }
-                    return;
-                }
-                if (auto button = m_mainLayer->getChildByID("emi-index-info")) {
-                    button->runAction(CCScaleTo::create(.12f, 1.15f));
-                }
-                auto panel = IndexInfoPanel::create([this] {
                     if (auto button = m_mainLayer->getChildByID("emi-index-info")) {
-                        button->runAction(CCScaleTo::create(.12f, .39f));
+                        button->runAction(CCScaleTo::create(.12f, .46f));
+                    }
+                    auto panel = IndexInfoPanel::create([this] {
+                        if (auto button = m_mainLayer->getChildByID("emi-index-info")) {
+                            button->runAction(CCScaleTo::create(.12f, .39f));
+                        }
+                    });
+                    if (panel) {
+                        panel->setID("emi-index-info-panel");
+                        panel->setPosition({255.f, 175.f});
+                        m_mainLayer->addChild(panel, 20);
                     }
                 });
-                if (panel) {
-                    panel->setID("emi-index-info-panel");
-                    panel->setPosition({255.f, 175.f});
-                    m_mainLayer->addChild(panel, 20);
-                }
-            });
-            info->setID("emi-index-info");
-            if (infoIcon) infoIcon->setScale(.39f);
-            info->setContentSize({30.f, 30.f});
-            info->setPosition({48.f, 24.f});
-            topRight->addChild(info);
         }
         bool init() {
             if (!Popup::init(420.f, 280.f)) return false;
