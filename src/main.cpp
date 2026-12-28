@@ -1094,6 +1094,7 @@ namespace emi {
 
     class IndexToolsPopup : public Popup {
         CCNode* m_content = nullptr;
+        CCNode* m_tabs = nullptr;
         std::function<void()> m_onChange;
         int m_tab = 0;
         void buildTab() {
@@ -1122,6 +1123,8 @@ namespace emi {
                 item->setContentSize({148.f, 42.f});
                 if (frame) {
                     auto icon = CCSprite::createWithSpriteFrameName(frame);
+                    if (!icon && std::string(frame) == "particle_355_001.png")
+                        icon = CCSprite::createWithSpriteFrameName("particle_35_001.png");
                     if (icon) { icon->setScale(.42f); icon->setPosition({20.f, 21.f}); bg->addChild(icon, 2); }
                 }
                 auto text = CCLabelBMFont::create(label, "bigFont.fnt");
@@ -1143,30 +1146,38 @@ namespace emi {
                 addAction("Clear Pins", "GJ_deleteIcon_001.png", 278.f, 43.f, [] { unpinAllSources(); });
             } else if (m_tab == 2) {
                 addAction("Export Report", "GJ_shareBtn_001.png", 112.f, 145.f, [] { exportDiagnosticsToFile(); });
-                addAction("Health Details", "particle_35_001.png", 278.f, 145.f, [] { showSelectedHealth(); });
+                addAction("Health Details", "particle_355_001.png", 278.f, 145.f, [] { showSelectedHealth(); });
                 addAction("Remove Offline", "GJ_deleteIcon_001.png", 112.f, 94.f, [] { removeUnavailableSources(); });
                 addAction("Copy Report", "GJ_shareBtn_001.png", 278.f, 94.f, [] { copyDiagnosticsReport(); });
             } else {
                 addAction("Connections", "GJ_infoIcon_001.png", 112.f, 145.f, [] { copyDiagnosticsReport(); });
-                addAction("Active Health", "particle_35_001.png", 278.f, 145.f, [] { showSelectedHealth(); });
+                addAction("Active Health", "particle_355_001.png", 278.f, 145.f, [] { showSelectedHealth(); });
                 addAction("Open Active API", "GJ_viewLevelsBtn_001.png", 112.f, 94.f, [] { openActiveAPI(); });
                 addAction("Export Report", "GJ_shareBtn_001.png", 278.f, 94.f, [] { exportDiagnosticsToFile(); });
             }
         }
-        bool init(std::function<void()> onChange) {
-            m_onChange = std::move(onChange);
-            if (!Popup::init(390.f, 300.f)) return false;
-            setTitle("Index Tools");
-            auto tabs = CCMenu::create(); tabs->setPosition({0.f, 0.f});
+        void buildTabs() {
+            if (m_tabs) m_mainLayer->removeChild(m_tabs, true);
+            auto tabs = CCMenu::create();
+            tabs->setPosition({0.f, 0.f});
+            m_tabs = tabs;
             auto addTab = [&](char const* label, char const* frame, int index, float x) {
                 auto bg = NineSlice::create("GJ_button_01.png");
                 if (!bg) return;
                 bg->setContentSize({88.f, 38.f});
-                bool active = m_tab == index; bg->setOpacity(active ? 255 : 180);
+                bool active = m_tab == index;
+                bg->setOpacity(active ? 255 : 180);
                 if (active) bg->setColor({120, 175, 235});
-                auto item = CCMenuItemExt::createSpriteExtra(bg, [this, index](auto) { m_tab = index; buildTab(); });
+                auto item = CCMenuItemExt::createSpriteExtra(bg, [this, index](auto) {
+                    if (m_tab == index) return;
+                    m_tab = index;
+                    buildTabs();
+                    buildTab();
+                });
                 item->setContentSize({88.f, 38.f});
                 auto icon = CCSprite::createWithSpriteFrameName(frame);
+                if (!icon && std::string(frame) == "particle_355_001.png")
+                    icon = CCSprite::createWithSpriteFrameName("particle_35_001.png");
                 if (icon) { icon->setScale(.34f); icon->setPosition({17.f, 19.f}); bg->addChild(icon, 2); }
                 auto text = CCLabelBMFont::create(label, "bigFont.fnt");
                 text->setScale(.31f); text->setAnchorPoint({0.f, .5f}); text->setPosition({31.f, 19.f}); bg->addChild(text, 2);
@@ -1174,9 +1185,17 @@ namespace emi {
             };
             addTab("Share", "GJ_shareBtn_001.png", 0, 60.f);
             addTab("Order", "GJ_arrow_02_001.png", 1, 150.f);
-            addTab("Health", "particle_35_001.png", 2, 240.f);
+            addTab("Health", "particle_355_001.png", 2, 240.f);
             if (Mod::get()->getSettingValue<bool>("developer-mode")) addTab("Dev", "GJ_optionsBtn_001.png", 3, 330.f);
-            m_mainLayer->addChild(tabs); buildTab(); return true;
+            m_mainLayer->addChild(tabs);
+        }
+        bool init(std::function<void()> onChange) {
+            m_onChange = std::move(onChange);
+            if (!Popup::init(390.f, 300.f)) return false;
+            setTitle("Index Tools");
+            buildTabs();
+            buildTab();
+            return true;
         }
     public:
         static IndexToolsPopup* create(std::function<void()> onChange = {}) {
