@@ -1125,7 +1125,15 @@ namespace emi {
                     auto icon = CCSprite::createWithSpriteFrameName(frame);
                     if (!icon && std::string(frame) == "particle_355_001.png")
                         icon = CCSprite::createWithSpriteFrameName("particle_35_001.png");
-                    if (icon) { icon->setScale(.42f); icon->setPosition({20.f, 21.f}); bg->addChild(icon, 2); }
+                    if (icon) {
+                        float iconScale = .42f;
+                        if (std::string(frame) == "particle_355_001.png") iconScale = 1.365f;
+                        else if (std::string(frame) == "GJ_importBtn_001.png" ||
+                                 std::string(frame) == "GJ_exportBtn_001.png") iconScale = 1.145f;
+                        icon->setScale(iconScale);
+                        icon->setPosition({20.f, 21.f});
+                        bg->addChild(icon, 2);
+                    }
                 }
                 auto text = CCLabelBMFont::create(label, "bigFont.fnt");
                 text->setScale(.34f); text->setAnchorPoint({0.f, .5f}); text->setPosition({39.f, 21.f}); bg->addChild(text, 2);
@@ -1178,13 +1186,17 @@ namespace emi {
                 auto icon = CCSprite::createWithSpriteFrameName(frame);
                 if (!icon && std::string(frame) == "particle_355_001.png")
                     icon = CCSprite::createWithSpriteFrameName("particle_35_001.png");
-                if (icon) { icon->setScale(.34f); icon->setPosition({17.f, 19.f}); bg->addChild(icon, 2); }
+                if (icon) {
+                    icon->setScale(std::string(frame) == "particle_355_001.png" ? 1.365f : .34f);
+                    icon->setPosition({17.f, 19.f});
+                    bg->addChild(icon, 2);
+                }
                 auto text = CCLabelBMFont::create(label, "bigFont.fnt");
                 text->setScale(.31f); text->setAnchorPoint({0.f, .5f}); text->setPosition({31.f, 19.f}); bg->addChild(text, 2);
                 item->setPosition({x, 238.f}); tabs->addChild(item);
             };
             addTab("Share", "GJ_shareBtn_001.png", 0, 60.f);
-            addTab("Order", "GJ_arrow_02_001.png", 1, 150.f);
+            addTab("Order", "GJ_sortIcon_001.png", 1, 150.f);
             addTab("Health", "particle_355_001.png", 2, 240.f);
             if (Mod::get()->getSettingValue<bool>("developer-mode")) addTab("Dev", "GJ_optionsBtn_001.png", 3, 330.f);
             m_mainLayer->addChild(tabs);
@@ -1201,38 +1213,6 @@ namespace emi {
         static IndexToolsPopup* create(std::function<void()> onChange = {}) {
             auto ret = new IndexToolsPopup();
             if (ret && ret->init(std::move(onChange))) { ret->autorelease(); return ret; }
-            delete ret; return nullptr;
-        }
-    };
-
-    class IndexInfoPanel : public CCNode {
-        std::function<void()> m_onClose;
-        bool init(std::function<void()> onClose) {
-            if (!CCNode::init()) return false;
-            setContentSize({240.f, 154.f}); setAnchorPoint({0.5f, 0.5f}); m_onClose = std::move(onClose);
-            auto panel = CCLayerColor::create({38, 38, 42, 248}, 240.f, 154.f);
-            panel->setAnchorPoint({0.f, 0.f}); panel->setPosition({0.f, 0.f}); addChild(panel);
-            auto title = CCLabelBMFont::create("INDEX INFO", "goldFont.fnt");
-            title->setScale(.52f); title->setPosition({120.f, 132.f}); addChild(title);
-            auto line = [&](char const* text, float y, ccColor3B color) {
-                auto label = CCLabelBMFont::create(text, "bigFont.fnt");
-                label->setScale(.34f); label->setColor(color); label->setAnchorPoint({0.f, .5f});
-                label->setPosition({12.f, y}); addChild(label);
-            };
-            line("Green: Online", 105.f, {130, 235, 145});
-            line("Orange: Semi-online", 84.f, {245, 170, 65});
-            line("Red: Offline", 63.f, {235, 90, 90});
-            line("Grey: Invalid / Paused", 42.f, {175, 175, 175});
-            line("Select an index to route Geode through it.", 22.f, {220, 220, 220});
-            auto menu = CCMenu::create(); menu->setPosition({0.f, 0.f});
-            auto close = CCMenuItemExt::createSpriteExtra(ButtonSprite::create("X", "goldFont.fnt", "GJ_button_01.png", .38f),
-                [this](auto) { if (m_onClose) m_onClose(); this->removeFromParent(); });
-            close->setPosition({222.f, 132.f}); menu->addChild(close); addChild(menu, 2); return true;
-        }
-    public:
-        static IndexInfoPanel* create(std::function<void()> onClose) {
-            auto ret = new IndexInfoPanel();
-            if (ret && ret->init(std::move(onClose))) { ret->autorelease(); return ret; }
             delete ret; return nullptr;
         }
     };
@@ -1799,7 +1779,7 @@ namespace emi {
         void buildFooter() {
             if (m_footer) { m_mainLayer->removeChild(m_footer, true); m_footer = nullptr; }
             for (auto id : {"emi-index-bottom-left-menu", "emi-index-bottom-right-menu", "emi-index-top-right-menu",
-                "emi-index-add-menu", "emi-index-refresh-menu", "emi-index-settings-menu", "emi-index-info-menu",
+                "emi-index-add-menu", "emi-index-refresh-menu", "emi-index-settings-menu",
                 "emi-index-tools-menu", "emi-index-import-menu", "emi-index-export-menu", "emi-index-bulk-menu"}) {
                 if (auto node = m_mainLayer->getChildByID(id)) m_mainLayer->removeChild(node, true);
             }
@@ -1815,11 +1795,6 @@ namespace emi {
             bottomRight->setID("emi-index-bottom-right-menu");
             bottomRight->setPosition({0.f, 0.f});
             m_mainLayer->addChild(bottomRight);
-
-            auto topRight = CCMenu::create();
-            topRight->setID("emi-index-top-right-menu");
-            topRight->setPosition({0.f, 0.f});
-            m_mainLayer->addChild(topRight);
 
             auto addButton = [](CCMenu* menu, char const* id, char const* frame,
                 CCPoint position, float iconScale, float hitboxScale, std::function<void()> callback) {
@@ -1864,18 +1839,6 @@ namespace emi {
                     if (editor) editor->show();
                 });
 
-            auto infoIcon = CCSprite::createWithSpriteFrameName("GJ_infoIcon_001.png");
-            auto info = CCMenuItemExt::createSpriteExtra(infoIcon, [this](auto) {
-                auto panel = IndexInfoPanel::create({});
-                if (panel) {
-                    panel->setPosition({210.f, 140.f});
-                    m_mainLayer->addChild(panel, 100);
-                }
-            });
-            info->setID("emi-index-info");
-            if (infoIcon) infoIcon->setScale(.62f);
-            info->setPosition({418.f, 278.f});
-            topRight->addChild(info);
         }
         bool init() {
             if (!Popup::init(420.f, 280.f)) return false;
