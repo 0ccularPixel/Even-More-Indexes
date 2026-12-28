@@ -1229,6 +1229,17 @@ namespace emi {
             m_choices=std::move(choices); m_selected=selected; m_multi=multi; m_onSelect=std::move(onSelect);
             if(!Popup::init(300.f,230.f)) return false;
             setTitle(title);
+            // Match the main index switcher's scroll well: same rounded
+            // loader texture, warm tint, and opacity behind the clipping frame.
+            auto scrollBackground = NineSlice::create("geode.loader/black-square.png");
+            if (scrollBackground) {
+                scrollBackground->setContentSize({260.f,132.f});
+                scrollBackground->setPosition({150.f,105.f});
+                scrollBackground->setColor({92,64,43});
+                scrollBackground->setOpacity(245);
+                scrollBackground->setID("emi-tag-scroll-background");
+                m_mainLayer->addChild(scrollBackground,1);
+            }
             auto scroll=ScrollLayer::create(CCSize{260.f,132.f},true,true);
             scroll->setID("emi-tag-scroll-frame");
             scroll->setPosition({150.f,105.f});
@@ -2001,7 +2012,7 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
             Loader::get()->isModLoaded("opengeode.index") ||
             Loader::get()->isModLoaded("geode.opengeode-index");
         if (hasAlternateIndex) {
-            auto indexesLabel = CCLabelBMFont::create("Indexes", "bigFont.fnt");
+            auto indexesLabel = CCLabelBMFont::create("Index", "bigFont.fnt");
             indexesLabel->setID("emi-indexes-label");
             indexesLabel->setScale(.42f);
             indexesLabel->setAnchorPoint({0.f, .5f});
