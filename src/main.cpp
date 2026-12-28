@@ -1741,7 +1741,7 @@ namespace emi {
 
             // Bottom-right cluster, ordered exactly like the edited reference.
             addButton(bottomRight, "emi-index-tools", "sideBtn_config_001.png",
-                {291.f, 12.f}, 1.30625f, 1.15f, [] {
+                {291.f, 12.f}, 1.30625f, 1.15f, [this] {
                     auto popup = IndexToolsPopup::create([this] { this->refresh(); });
                     if (popup) popup->show();
                 });
