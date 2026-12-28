@@ -1105,48 +1105,57 @@ namespace emi {
             actions->setPosition({0.f, 0.f});
             m_content->addChild(actions);
             auto addButton = [&](char const* label, char const* frame, float x, float y, std::function<void()> callback) {
+                auto bg = NineSlice::create("GJ_button_01.png");
+                if (!bg) return;
+                bg->setContentSize({140.f, 42.f});
                 auto icon = CCSprite::createWithSpriteFrameName(frame);
-                if (!icon) icon = CCSprite::createWithSpriteFrameName("GJ_viewLevelsBtn_001.png");
-                auto item = CCMenuItemExt::createSpriteExtra(icon, [callback = std::move(callback), this](auto) {
+                auto item = CCMenuItemExt::createSpriteExtra(bg, [callback = std::move(callback), this](auto) {
                     callback();
                     if (m_onChange) m_onChange();
                 });
-                if (icon) icon->setScale(.62f);
-                item->setContentSize({112.f, 48.f});
-                if (icon) icon->setPosition({24.f, 24.f});
+                item->setContentSize({140.f, 42.f});
+                if (icon) {
+                    icon->setScale(.42f);
+                    icon->setPosition({20.f, 21.f});
+                    bg->addChild(icon, 2);
+                }
                 auto text = CCLabelBMFont::create(label, "bigFont.fnt");
-                text->setScale(.38f);
+                text->setScale(.34f);
                 text->setAnchorPoint({0.f, .5f});
-                text->setPosition({43.f, 24.f});
-                item->addChild(text);
+                text->setPosition({39.f, 21.f});
+                bg->addChild(text, 2);
                 item->setPosition({x, y});
                 actions->addChild(item);
             };
             if (m_tab == 0) {
-                addButton("Copy Source", "GJ_copyBtn_001.png", 105.f, 190.f, [] { copySelectedSource(); });
-                addButton("Import Backup", "GJ_importBtn_001.png", 255.f, 190.f, [] { importBackupFromFile(); });
-                addButton("Export Backup", "GJ_exportBtn_001.png", 105.f, 132.f, [] { exportBackupToFile(); });
-                addButton("Open API", "GJ_viewLevelsBtn_001.png", 255.f, 132.f, [] { openActiveAPI(); });
-                addButton("Copy URL", "GJ_copyBtn_001.png", 105.f, 74.f, [] { copyActiveURL(); });
+                addButton("Copy Source", "GJ_shareBtn_001.png", 100.f, 178.f, [] { copySelectedSource(); });
+                addButton("Import Backup", "GJ_importBtn_001.png", 260.f, 178.f, [] { importBackupFromFile(); });
+                addButton("Export Backup", "GJ_exportBtn_001.png", 100.f, 126.f, [] { exportBackupToFile(); });
+                addButton("Open API", "GJ_viewLevelsBtn_001.png", 260.f, 126.f, [] { openActiveAPI(); });
+                addButton("Copy URL", "GJ_copyBtn_001.png", 100.f, 74.f, [] { copyActiveURL(); });
             } else if (m_tab == 1) {
-                addButton("Sort A-Z", "GJ_sortBtn_001.png", 105.f, 190.f, [] { sortSourcesAlphabetically(); });
-                addButton("Sort Health", "GJ_updateBtn_001.png", 255.f, 190.f, [] { sortSourcesByHealth(); });
-                addButton("Pin Selected", "GJ_pinBtn_001.png", 105.f, 132.f, [] { pinSelectedSource(true); });
-                addButton("Unpin Selected", "GJ_unpinBtn_001.png", 255.f, 132.f, [] { pinSelectedSource(false); });
-                addButton("Move to Top", "GJ_arrow_up_001.png", 105.f, 74.f, [] { moveSelectedToGroupTop(); });
-                addButton("Clear Pins", "GJ_trashBtn_001.png", 255.f, 74.f, [] { unpinAllSources(); });
+                addButton("Sort A-Z", "GJ_arrow_02_001.png", 100.f, 178.f, [] { sortSourcesAlphabetically(); });
+                addButton("Sort Health", "GJ_updateBtn_001.png", 260.f, 178.f, [] { sortSourcesByHealth(); });
+                addButton("Pin Selected", "geode.loader/pin.png", 100.f, 126.f, [] { pinSelectedSource(true); });
+                addButton("Unpin Selected", "geode.loader/pin.png", 260.f, 126.f, [] { pinSelectedSource(false); });
+                addButton("Move to Top", "GJ_arrow_02_001.png", 100.f, 74.f, [] { moveSelectedToGroupTop(); });
+                addButton("Clear Pins", "GJ_trashBtn_001.png", 260.f, 74.f, [] { unpinAllSources(); });
             } else if (m_tab == 2) {
-                addButton("Export Report", "GJ_exportBtn_001.png", 105.f, 190.f, [] { exportDiagnosticsToFile(); });
-                addButton("Health Details", "GJ_infoBtn_001.png", 255.f, 190.f, [] { showSelectedHealth(); });
-                addButton("Remove Offline", "GJ_trashBtn_001.png", 105.f, 132.f, [] { removeUnavailableSources(); });
-                addButton("Copy Report", "GJ_copyBtn_001.png", 255.f, 132.f, [] { copyDiagnosticsReport(); });
+                auto particleCache = CCSpriteFrameCache::sharedSpriteFrameCache();
+                auto healthFrame = particleCache->spriteFrameByName("particle_355_001.png")
+                    ? "particle_355_001.png" : "GJ_infoIcon_001.png";
+                addButton("Export Report", "GJ_exportBtn_001.png", 100.f, 178.f, [] { exportDiagnosticsToFile(); });
+                addButton("Health Details", healthFrame, 260.f, 178.f, [] { showSelectedHealth(); });
+                addButton("Remove Offline", "GJ_trashBtn_001.png", 100.f, 126.f, [] { removeUnavailableSources(); });
+                addButton("Copy Report", "GJ_copyBtn_001.png", 260.f, 126.f, [] { copyDiagnosticsReport(); });
             } else {
-                addButton("Connections", "GJ_infoBtn_001.png", 105.f, 190.f, [] { copyDiagnosticsReport(); });
-                addButton("Active Health", "GJ_infoBtn_001.png", 255.f, 190.f, [] { showSelectedHealth(); });
-                addButton("Open Active API", "GJ_viewLevelsBtn_001.png", 105.f, 132.f, [] { openActiveAPI(); });
-                addButton("Export Report", "GJ_exportBtn_001.png", 255.f, 132.f, [] { exportDiagnosticsToFile(); });
+                addButton("Connections", "GJ_infoIcon_001.png", 100.f, 178.f, [] { copyDiagnosticsReport(); });
+                addButton("Active Health", "GJ_infoIcon_001.png", 260.f, 178.f, [] { showSelectedHealth(); });
+                addButton("Open Active API", "GJ_viewLevelsBtn_001.png", 100.f, 126.f, [] { openActiveAPI(); });
+                addButton("Export Report", "GJ_exportBtn_001.png", 260.f, 126.f, [] { exportDiagnosticsToFile(); });
             }
         }
+
         bool init(std::function<void()> onChange) {
             m_onChange = std::move(onChange);
             if (!Popup::init(360.f, 285.f)) return false;
@@ -1155,7 +1164,7 @@ namespace emi {
             tabs->setPosition({180.f, 238.f});
             tabs->setLayout(RowLayout::create()->setGap(7.f));
             auto addTab = [&](char const* label, int index) {
-                auto iconFrame = index == 0 ? "GJ_copyBtn_001.png" : index == 1 ? "GJ_sortBtn_001.png" : "GJ_infoBtn_001.png";
+                auto iconFrame = index == 0 ? "GJ_shareBtn_001.png" : index == 1 ? "GJ_arrow_02_001.png" : "GJ_infoIcon_001.png";
                 auto icon = CCSprite::createWithSpriteFrameName(iconFrame);
                 auto item = CCMenuItemExt::createSpriteExtra(icon, [this, index](auto) { m_tab = index; buildTab(); });
                 if (icon) icon->setScale(.48f);
@@ -2078,6 +2087,8 @@ $on_mod(Loaded) {
         fmt::format("GJ_GameSheet03{}.plist", suffix).c_str());
     CCSpriteFrameCache::sharedSpriteFrameCache()->addSpriteFramesWithFile(
         fmt::format("GJ_GameSheet04{}.plist", suffix).c_str());
+    CCSpriteFrameCache::sharedSpriteFrameCache()->addSpriteFramesWithFile(
+        fmt::format("GJ_ParticleSheet{}.plist", suffix).c_str());
     emi::load();
     web::WebRequestInterceptEvent().listen(
         [](std::string_view, web::WebRequest& req) {
