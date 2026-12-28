@@ -46,7 +46,7 @@ namespace emi {
     static std::vector<IndexSource> sources;
     static int selected = 0;
     static std::string indexSearchText;
-    static int indexFilterMode = 0; // 0 all, 1 pinned, 2 online, 3 partial, 4 offline, 5 invalid, 6 verified, 7 unverified
+    static std::unordered_set<int> activeIndexTags;
     static int indexSortMode = 0; // 0 default, 1 A-Z, 2 recently listed, 3 Z-A
     static std::unordered_set<std::string> healthChecksInFlight;
     static bool enabled = false;
@@ -1231,53 +1231,46 @@ namespace emi {
     };
 
     class IndexChoicePopup : public Popup {
-        std::string m_title;
-        std::vector<std::pair<std::string, int>> m_choices;
+        std::vector<std::pair<std::string,int>> m_choices;
         std::vector<CCMenuItemToggler*> m_toggles;
-        int m_selected = 0;
+        std::vector<int> m_values;
+        int m_selected=0;
+        bool m_multi=false;
         std::function<void(int)> m_onSelect;
-        bool init(std::string title, std::vector<std::pair<std::string, int>> choices,
-            int selected, std::function<void(int)> onSelect) {
-            m_title = std::move(title);
-            m_choices = std::move(choices);
-            m_selected = selected;
-            m_onSelect = std::move(onSelect);
-            if (!Popup::init(260.f, 270.f)) return false;
-            setTitle(m_title);
-            auto menu = CCMenu::create();
-            menu->setPosition({0.f, 0.f});
-            menu->setContentSize({240.f, 220.f});
-            m_mainLayer->addChild(menu);
-            float y = 211.f;
-            for (auto const& choice : m_choices) {
-                auto value = choice.second;
-                auto toggle = CCMenuItemExt::createTogglerWithStandardSprites(.55f,
-                    [this, value](CCMenuItemToggler*) {
-                        m_selected = value;
-                        for (auto other : m_toggles) if (other) other->toggle(other == m_toggles[static_cast<size_t>(value < static_cast<int>(m_toggles.size()) ? value : 0)] ? true : false);
-                        if (m_onSelect) m_onSelect(value);
-                    });
-                toggle->toggle(value == m_selected);
-                m_toggles.push_back(toggle);
-                toggle->setPosition({34.f, y});
-                menu->addChild(toggle);
-                auto label = CCLabelBMFont::create(choice.first.c_str(), "bigFont.fnt");
-                label->setScale(.42f);
-                label->setAnchorPoint({0.f, .5f});
-                label->setPosition({58.f, y});
-                menu->addChild(label);
-                y -= 28.f;
+        bool init(std::string title,std::vector<std::pair<std::string,int>> choices,int selected,bool multi,std::function<void(int)> onSelect) {
+            m_choices=std::move(choices); m_selected=selected; m_multi=multi; m_onSelect=std::move(onSelect);
+            auto height=std::max(220.f,92.f+static_cast<float>(m_choices.size())*34.f);
+            if(!Popup::init(300.f,height)) return false;
+            setTitle(title);
+            auto menu=CCMenu::create(); menu->setPosition({0.f,0.f}); m_mainLayer->addChild(menu);
+            float y=height-65.f;
+            for(auto const& choice:m_choices) {
+                int value=choice.second; m_values.push_back(value);
+                auto toggle=CCMenuItemExt::createTogglerWithStandardSprites(.55f,[this,value](CCMenuItemToggler* item) {
+                    if(m_multi) {
+                        if(activeIndexTags.count(value)) activeIndexTags.erase(value); else activeIndexTags.insert(value);
+                        item->toggle(activeIndexTags.count(value)!=0);
+                    } else {
+                        m_selected=value;
+                        for(size_t i=0;i<m_toggles.size();++i) if(m_toggles[i]) m_toggles[i]->toggle(m_values[i]==value);
+                    }
+                    if(m_onSelect) m_onSelect(value);
+                });
+                toggle->setContentSize({250.f,29.f}); toggle->setPosition({150.f,y});
+                toggle->toggle(m_multi ? activeIndexTags.count(value)!=0 : value==m_selected);
+                m_toggles.push_back(toggle); menu->addChild(toggle);
+                char const* frame=value==1 ? "geode.loader/pin.png" : value==2 ? "geode.loader/globe.png" : nullptr;
+                if(frame) { auto icon=CCSprite::createWithSpriteFrameName(frame); if(icon) { icon->setScale(.42f); icon->setPosition({57.f,y}); menu->addChild(icon,3); } }
+                auto label=CCLabelBMFont::create(choice.first.c_str(),"bigFont.fnt");
+                label->setScale(.39f); label->setAnchorPoint({0.f,.5f}); label->setPosition({frame?73.f:57.f,y}); menu->addChild(label,3);
+                y-=34.f;
             }
             return true;
         }
     public:
-        static IndexChoicePopup* create(std::string title,
-            std::vector<std::pair<std::string, int>> choices, int selected,
-            std::function<void(int)> onSelect) {
-            auto ret = new IndexChoicePopup();
-            if (ret && ret->init(std::move(title), std::move(choices), selected, std::move(onSelect))) {
-                ret->autorelease(); return ret;
-            }
+        static IndexChoicePopup* create(std::string title,std::vector<std::pair<std::string,int>> choices,int selected,bool multi,std::function<void(int)> onSelect) {
+            auto ret=new IndexChoicePopup();
+            if(ret&&ret->init(std::move(title),std::move(choices),selected,multi,std::move(onSelect))) { ret->autorelease(); return ret; }
             delete ret; return nullptr;
         }
     };
@@ -1290,61 +1283,45 @@ namespace emi {
         CCNode* m_filterControls = nullptr;
 
         void buildSearchControls() {
-            if (m_searchInput) return;
-            m_searchInput = TextInput::create(170.f, "Search indexes");
-            if (m_searchInput) {
-                m_searchInput->setID("emi-index-search");
-                m_searchInput->setPosition({105.f, 224.f});
-                m_searchInput->setFontScale(.48f);
-                m_searchInput->setPlaceholderScale(.48f);
-                m_searchInput->setCallback([this](std::string const& value) {
-                    indexSearchText = value;
-                    rebuildList(false);
-                });
-                m_mainLayer->addChild(m_searchInput, 5);
+            if(m_searchInput) return;
+            m_searchInput=TextInput::create(250.f,"Search indexes");
+            if(m_searchInput) {
+                m_searchInput->setID("emi-index-search"); m_searchInput->setPosition({145.f,224.f});
+                m_searchInput->setFontScale(.48f); m_searchInput->setPlaceholderScale(.48f);
+                m_searchInput->setCallback([this](std::string const& value){ indexSearchText=value; rebuildList(false); });
+                m_mainLayer->addChild(m_searchInput,5);
             }
-            m_filterControls = CCNode::create();
-            m_filterControls->setID("emi-index-filter-controls");
-            m_filterControls->setPosition({0.f, 0.f});
-            m_mainLayer->addChild(m_filterControls, 5);
-            auto menu = CCMenu::create();
-            menu->setPosition({0.f, 0.f});
-            m_filterControls->addChild(menu);
-            auto addIcon = [&](char const* id, char const* frame, float x, std::function<void()> callback, float scale = .62f) {
-                auto sprite = CCSprite::createWithSpriteFrameName(frame);
-                auto item = CCMenuItemExt::createSpriteExtra(sprite, [callback = std::move(callback)](auto) { callback(); });
+            buildSearchControlsRefreshState();
+        }
+        void buildSearchControlsRefreshState() {
+            if(m_filterControls) m_mainLayer->removeChild(m_filterControls,true);
+            m_filterControls=CCNode::create(); m_filterControls->setID("emi-index-filter-controls");
+            m_mainLayer->addChild(m_filterControls,5);
+            auto menu=CCMenu::create(); menu->setPosition({0.f,0.f}); m_filterControls->addChild(menu);
+            auto add=[&](char const* id,char const* frame,float x,bool active,std::function<void()> cb) {
+                auto bg=NineSlice::create("GJ_button_01-uhd.png"); if(!bg) return;
+                bg->setContentSize({28.f,25.f}); bg->setOpacity(active?255:205);
+                auto item=CCMenuItemExt::createSpriteExtra(bg,[cb=std::move(cb)](auto){cb();});
                 item->setID(id);
-                if (sprite) sprite->setScale(scale);
-                item->setPosition({x, 224.f});
-                menu->addChild(item);
+                auto icon=CCSprite::createWithSpriteFrameName(frame);
+                if(icon){icon->setScale(.48f);icon->setPosition({14.f,12.5f});item->addChild(icon,2);}
+                item->setPosition({x,224.f});menu->addChild(item);
             };
-            addIcon("emi-index-clear-filter", "GJ_deleteIcon_001.png", 215.f, [this] {
-                indexSearchText.clear();
-                indexFilterMode = 0;
-                if (m_searchInput) m_searchInput->setString("");
-                rebuildList(false);
-            }, .52f);
-            addIcon("emi-index-filter-pinned", "geode.loader/pin.png", 246.f, [this] {
-                indexFilterMode = indexFilterMode == 1 ? 0 : 1;
-                rebuildList(false);
-            }, .58f);
-            addIcon("emi-index-filter-online", "geode.loader/globe.png", 277.f, [this] {
-                indexFilterMode = indexFilterMode == 2 ? 0 : 2;
-                rebuildList(false);
-            }, .58f);
-            addIcon("emi-index-sort", "GJ_sortIcon_001.png", 326.f, [this] {
-                auto popup = IndexChoicePopup::create("Sort Indexes",
-                    {{"Default", 0}, {"A-Z", 1}, {"Recently Listed", 2}, {"Z-A", 3}},
-                    indexSortMode, [this](int mode) { indexSortMode = mode; rebuildList(false); });
-                if (popup) popup->show();
-            }, .62f);
-            addIcon("emi-index-filters", "GJ_filterIcon_001.png", 372.f, [this] {
-                auto popup = IndexChoicePopup::create("Filter Indexes",
-                    {{"All Indexes", 0}, {"Pinned", 1}, {"Online", 2}, {"Semi-online", 3},
-                     {"Offline", 4}, {"Invalid", 5}, {"Verified", 6}, {"Unverified", 7}},
-                    indexFilterMode, [this](int mode) { indexFilterMode = mode; rebuildList(false); });
-                if (popup) popup->show();
-            }, .62f);
+            add("emi-index-clear-filter","GJ_deleteIcon_001.png",292.f,!activeIndexTags.empty()||indexSortMode!=0||!indexSearchText.empty(),[this]{
+                indexSearchText.clear();activeIndexTags.clear();indexSortMode=0;
+                if(m_searchInput)m_searchInput->setString("");
+                rebuildList(false);buildSearchControlsRefreshState();
+            });
+            add("emi-index-sort","GJ_sortIcon_001.png",326.f,indexSortMode!=0,[this]{
+                auto p=IndexChoicePopup::create("Sort Indexes",{{"Default",0},{"A-Z",1},{"Recently Listed",2},{"Z-A",3}},indexSortMode,false,[this](int mode){
+                    indexSortMode=mode;rebuildList(false);buildSearchControlsRefreshState();
+                });if(p)p->show();
+            });
+            add("emi-index-filters","GJ_filterIcon_001.png",360.f,!activeIndexTags.empty(),[this]{
+                auto p=IndexChoicePopup::create("Filter Indexes",{{"Pinned",1},{"Online",2},{"Semi-online",3},{"Offline",4},{"Invalid",5},{"Verified",6},{"Unverified",7}},0,true,[this](int){
+                    rebuildList(false);buildSearchControlsRefreshState();
+                });if(p)p->show();
+            });
         }
 
         void refresh() {
@@ -1400,27 +1377,15 @@ namespace emi {
             std::transform(searchable.begin(), searchable.end(), searchable.begin(),
                 [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
             if (!lowerSearch.empty() && searchable.find(lowerSearch) == std::string::npos) continue;
-            if (indexFilterMode == 1 && !source.pinned) continue;
-            if (indexFilterMode == 2) {
-                auto report = healthReports.find(source.apiURL);
-                if (report == healthReports.end() || report->second.state != "Online") continue;
-            }
-            if (indexFilterMode == 3) {
-                auto report = healthReports.find(source.apiURL);
-                if (report == healthReports.end() || report->second.state != "Partial") continue;
-            }
-            if (indexFilterMode == 4) {
-                auto report = healthReports.find(source.apiURL);
-                if (report == healthReports.end() || report->second.state != "Offline") continue;
-            }
-            if (indexFilterMode == 5) {
-                auto report = healthReports.find(source.apiURL);
-                if (report == healthReports.end() || report->second.state != "Invalid") continue;
-            }
-            if (indexFilterMode == 6 && source.apiURL != "https://api.geode-sdk.org" &&
-                source.apiURL != "https://open-geode.ir") continue;
-            if (indexFilterMode == 7 && (source.apiURL == "https://api.geode-sdk.org" ||
-                source.apiURL == "https://open-geode.ir")) continue;
+            if(activeIndexTags.count(1)&&!source.pinned) continue;
+            auto report=healthReports.find(source.apiURL);
+            auto state=report==healthReports.end()?std::string("Unchecked"):report->second.state;
+            if(activeIndexTags.count(2)&&state!="Online") continue;
+            if(activeIndexTags.count(3)&&state!="Partial") continue;
+            if(activeIndexTags.count(4)&&state!="Offline") continue;
+            if(activeIndexTags.count(5)&&state!="Invalid") continue;
+            if(activeIndexTags.count(6)&&source.apiURL!="https://api.geode-sdk.org"&&source.apiURL!="https://open-geode.ir") continue;
+            if(activeIndexTags.count(7)&&(source.apiURL=="https://api.geode-sdk.org"||source.apiURL=="https://open-geode.ir")) continue;
             visibleSources.push_back(sourceIndex);
         }
         if (indexSortMode != 0) {
