@@ -45,6 +45,8 @@ namespace emi {
 
     static std::vector<IndexSource> sources;
     static int selected = 0;
+    static std::string indexSearchText;
+    static int indexFilterMode = 0; // 0 all, 1 pinned, 2 online, 3 offline
     static bool enabled = false;
     static bool unverified = false;
     static std::string latestVersion = "xd";
@@ -1230,6 +1232,47 @@ namespace emi {
         ScrollLayer* m_list = nullptr;
         NineSlice* m_listBackground = nullptr;
         CCMenu* m_footer = nullptr;
+        TextInput* m_searchInput = nullptr;
+        CCNode* m_filterControls = nullptr;
+
+        void buildSearchControls() {
+            if (m_searchInput) return;
+            m_searchInput = TextInput::create(220.f, "Search indexes");
+            if (m_searchInput) {
+                m_searchInput->setID("emi-index-search");
+                m_searchInput->setPosition({145.f, 224.f});
+                m_searchInput->setFontScale(.48f);
+                m_searchInput->setPlaceholderScale(.48f);
+                m_searchInput->setCallback([](std::string const& value) {
+                    indexSearchText = value;
+                    if (auto scene = CCScene::get()) {
+                        if (auto manager = typeinfo_cast<IndexManagerPopup*>(scene->querySelector("emi-index-manager"))) manager->rebuildList();
+                    }
+                });
+                m_mainLayer->addChild(m_searchInput, 5);
+            }
+            m_filterControls = CCNode::create();
+            m_filterControls->setID("emi-index-filter-controls");
+            m_filterControls->setPosition({0.f, 0.f});
+            m_mainLayer->addChild(m_filterControls, 5);
+            auto menu = CCMenu::create();
+            menu->setPosition({0.f, 0.f});
+            m_filterControls->addChild(menu);
+            auto addFilter = [&](char const* label, float x, int mode) {
+                auto button = CCMenuItemExt::createSpriteExtra(
+                    ButtonSprite::create(label, "bigFont.fnt", "GJ_button_01.png", .34f),
+                    [this, mode](auto) {
+                        indexFilterMode = mode;
+                        rebuildList();
+                    });
+                button->setPosition({x, 224.f});
+                menu->addChild(button);
+            };
+            addFilter("All", 300.f, 0);
+            addFilter("Pinned", 350.f, 1);
+            addFilter("Online", 400.f, 2);
+            addFilter("Offline", 450.f, 3);
+        }
 
         void refresh() {
             save();
@@ -1274,7 +1317,30 @@ namespace emi {
         list->m_contentLayer->setID("emi-index-scroll-content");
         list->m_contentLayer->setLayout(ScrollLayer::createDefaultListLayout(7.f));
 
-        for (size_t i = 0; i < sources.size(); ++i) {
+        std::vector<size_t> visibleSources;
+        auto lowerSearch = indexSearchText;
+        std::transform(lowerSearch.begin(), lowerSearch.end(), lowerSearch.begin(),
+            [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        for (size_t sourceIndex = 0; sourceIndex < sources.size(); ++sourceIndex) {
+            auto const& source = sources[sourceIndex];
+            auto searchable = source.name + " " + source.apiURL;
+            std::transform(searchable.begin(), searchable.end(), searchable.begin(),
+                [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+            if (!lowerSearch.empty() && searchable.find(lowerSearch) == std::string::npos) continue;
+            if (indexFilterMode == 1 && !source.pinned) continue;
+            if (indexFilterMode == 2) {
+                auto report = healthReports.find(source.apiURL);
+                if (report == healthReports.end() || report->second.state != "Online") continue;
+            }
+            if (indexFilterMode == 3) {
+                auto report = healthReports.find(source.apiURL);
+                if (report == healthReports.end() ||
+                    (report->second.state != "Offline" && report->second.state != "Invalid")) continue;
+            }
+            visibleSources.push_back(sourceIndex);
+        }
+        for (size_t visibleIndex = 0; visibleIndex < visibleSources.size(); ++visibleIndex) {
+            size_t i = visibleSources[visibleIndex];
             auto row = CCNode::create();
             // Keep the row's origin aligned with the viewport. The default
             // list layout positions full-width rows consistently; offsetting a
@@ -1708,9 +1774,10 @@ namespace emi {
         bool init() {
             if (!Popup::init(420.f, 280.f)) return false;
             setTitle("Even More Indexes");
+            setID("emi-index-manager");
 
             rebuildList();
-
+            buildSearchControls();
             buildFooter();
             return true;
         }
