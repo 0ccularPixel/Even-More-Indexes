@@ -1233,6 +1233,7 @@ namespace emi {
     class IndexChoicePopup : public Popup {
         std::string m_title;
         std::vector<std::pair<std::string, int>> m_choices;
+        std::vector<CCMenuItemToggler*> m_toggles;
         int m_selected = 0;
         std::function<void(int)> m_onSelect;
         bool init(std::string title, std::vector<std::pair<std::string, int>> choices,
@@ -1251,12 +1252,13 @@ namespace emi {
             for (auto const& choice : m_choices) {
                 auto value = choice.second;
                 auto toggle = CCMenuItemExt::createTogglerWithStandardSprites(.55f,
-                    [this, value](CCMenuItemToggler* item) {
+                    [this, value](CCMenuItemToggler*) {
                         m_selected = value;
+                        for (auto other : m_toggles) if (other) other->toggle(other == m_toggles[static_cast<size_t>(value < static_cast<int>(m_toggles.size()) ? value : 0)] ? true : false);
                         if (m_onSelect) m_onSelect(value);
-                        buildChoices();
                     });
                 toggle->toggle(value == m_selected);
+                m_toggles.push_back(toggle);
                 toggle->setPosition({34.f, y});
                 menu->addChild(toggle);
                 auto label = CCLabelBMFont::create(choice.first.c_str(), "bigFont.fnt");
@@ -1267,11 +1269,6 @@ namespace emi {
                 y -= 28.f;
             }
             return true;
-        }
-        void buildChoices() {
-            // Keep the popup open so users can compare and change the active
-            // checkbox without reopening it.
-            if (m_onSelect) m_onSelect(m_selected);
         }
     public:
         static IndexChoicePopup* create(std::string title,
