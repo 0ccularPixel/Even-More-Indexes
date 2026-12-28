@@ -1265,7 +1265,9 @@ namespace emi {
                 row->setAnchorPoint({0.f,0.f});
                 row->setContentSize({260.f,31.f});
                 auto menu=CCMenu::create();
+                menu->setAnchorPoint({0.f,0.f});
                 menu->setPosition({0.f,0.f});
+                menu->setContentSize({260.f,31.f});
                 auto bg=NineSlice::create("GJ_button_01-uhd.png");
                 if(!bg)continue;
                 bg->setContentSize({244.f,29.f});
