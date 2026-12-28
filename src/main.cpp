@@ -1237,17 +1237,15 @@ namespace emi {
 
         void buildSearchControls() {
             if (m_searchInput) return;
-            m_searchInput = TextInput::create(220.f, "Search indexes");
+            m_searchInput = TextInput::create(190.f, "Search indexes");
             if (m_searchInput) {
                 m_searchInput->setID("emi-index-search");
-                m_searchInput->setPosition({145.f, 224.f});
+                m_searchInput->setPosition({125.f, 224.f});
                 m_searchInput->setFontScale(.48f);
                 m_searchInput->setPlaceholderScale(.48f);
-                m_searchInput->setCallback([](std::string const& value) {
+                m_searchInput->setCallback([this](std::string const& value) {
                     indexSearchText = value;
-                    if (auto scene = CCScene::get()) {
-                        if (auto manager = typeinfo_cast<IndexManagerPopup*>(scene->querySelector("emi-index-manager"))) manager->rebuildList();
-                    }
+                    rebuildList();
                 });
                 m_mainLayer->addChild(m_searchInput, 5);
             }
@@ -1268,10 +1266,10 @@ namespace emi {
                 button->setPosition({x, 224.f});
                 menu->addChild(button);
             };
-            addFilter("All", 300.f, 0);
-            addFilter("Pinned", 350.f, 1);
-            addFilter("Online", 400.f, 2);
-            addFilter("Offline", 450.f, 3);
+            addFilter("All", 260.f, 0);
+            addFilter("Pinned", 310.f, 1);
+            addFilter("Online", 360.f, 2);
+            addFilter("Off", 405.f, 3);
         }
 
         void refresh() {
