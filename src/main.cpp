@@ -2005,12 +2005,38 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
             if (!parent) return;
             if (auto reload = typeinfo_cast<CCMenuItem*>(parent->querySelector("right-actions-menu > reload-button"))) reload->activate();
         });
-        auto indexesLabel = CCLabelBMFont::create("Indexes", "bigFont.fnt");
-        indexesLabel->setID("emi-indexes-label");
-        indexesLabel->setScale(.42f);
-        indexesLabel->setAnchorPoint({0.f, .5f});
-        indexesLabel->setPosition({18.f, 20.f});
-        m_buttonMenu->addChild(indexesLabel);
+        // The alternate-index integrations use this row as a compact entry
+        // point; otherwise retain EMI's Unverified toggle.
+        bool hasAlternateIndex = Loader::get()->isModLoaded("alphii.alt-index") ||
+            Loader::get()->isModLoaded("opengeode.index") ||
+            Loader::get()->isModLoaded("geode.opengeode-index");
+        if (hasAlternateIndex) {
+            auto indexesLabel = CCLabelBMFont::create("Indexes", "bigFont.fnt");
+            indexesLabel->setID("emi-indexes-label");
+            indexesLabel->setScale(.42f);
+            indexesLabel->setAnchorPoint({0.f, .5f});
+            indexesLabel->setPosition({18.f, 20.f});
+            m_buttonMenu->addChild(indexesLabel);
+        } else {
+            auto unv = CCMenuItemExt::createTogglerWithStandardSprites(.6f,
+                [](CCMenuItemToggler*) {
+                    emi::unverified = !emi::unverified;
+                    emi::save();
+                });
+            unv->setID("emi-unverified-toggle");
+            unv->toggle(emi::unverified);
+            if (unv->m_offButton) unv->m_offButton->setZOrder(-1);
+            if (unv->m_onButton) unv->m_onButton->setZOrder(1);
+            unv->setPosition({20.f, 20.f});
+            m_buttonMenu->addChild(unv);
+
+            auto unvLabel = CCLabelBMFont::create("Unverified", "bigFont.fnt");
+            unvLabel->setID("emi-unverified-label");
+            unvLabel->setScale(.4f);
+            unvLabel->setAnchorPoint({0.f, .5f});
+            unvLabel->setPosition({32.f, 20.f});
+            m_buttonMenu->addChild(unvLabel);
+        }
 
         auto settingsIcon = CCSprite::createWithSpriteFrameName("GJ_optionsBtn_001.png");
         auto settings = CCMenuItemExt::createSpriteExtra(
@@ -2019,7 +2045,7 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
         settings->setID("emi-indexes-entry");
         if (settingsIcon) settingsIcon->setScale(.38f);
         settings->m_scaleMultiplier = 1.32f;
-        settings->setPosition({75.f, 20.f});
+        settings->setPosition(hasAlternateIndex ? ccp(75.f, 20.f) : ccp(95.f, 45.f));
         m_buttonMenu->addChild(settings);
 
     }
