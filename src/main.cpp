@@ -1275,9 +1275,11 @@ namespace emi {
                 char const* frame=nullptr;
                 if(value==1) frame="geode.loader/pin.png";
                 else if(value==2) frame="geode.loader/globe.png";
-                else if(value==4) frame="GJ_deleteIcon_001.png";
+                else if(value==3) frame="GJ_updateBtn_001.png";
+                else if(value==4) frame="GJ_closeBtn_001.png";
                 else if(value==5) frame="GJ_infoIcon_001.png";
                 else if(value==6) frame="GJ_starBtn_001.png";
+                else if(value==7) frame="GJ_checkOff_001.png";
                 if(frame) {
                     auto icon=CCSprite::createWithSpriteFrameName(frame);
                     if(icon) { icon->setScale(.38f); icon->setPosition({20.f,14.5f}); bg->addChild(icon,2); }
