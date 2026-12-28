@@ -1293,7 +1293,7 @@ namespace emi {
         // It must sit above Popup's full-size background to remain visible.
         auto listBackground = NineSlice::create("geode.loader/black-square.png");
         if (listBackground) {
-            listBackground->setContentSize({380.f, 170.f});
+            listBackground->setContentSize({380.f, 150.f});
             listBackground->setPosition({210.f, 130.f});
             listBackground->setColor({92, 64, 43});
             listBackground->setOpacity(245);
