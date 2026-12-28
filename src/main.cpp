@@ -1286,7 +1286,7 @@ namespace emi {
             }
             scroll->m_contentLayer->updateLayout();
             scroll->scrollToTop();
-            m_mainLayer->addChild(scroll);
+            m_mainLayer->addChild(scroll, 2);
 
             if (m_multi) {
                 auto clearBG = NineSlice::create("GJ_button_01-uhd.png");
@@ -1794,6 +1794,11 @@ namespace emi {
                 } else eraseSource();
             });
             remove->setID(fmt::format("emi-index-delete-{}", i));
+            bool officialIndex = sources[i].apiURL == "https://api.geode-sdk.org";
+            if (officialIndex) {
+                remove->setEnabled(false);
+                remove->setOpacity(127);
+            }
             deleteIcon->setScale(.48f);
             remove->setContentSize({16.f, 16.f});
             deleteIcon->setPosition({8.f, 8.f});
@@ -2008,16 +2013,35 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
         });
         // The alternate-index integrations use this row as a compact entry
         // point; otherwise retain EMI's Unverified toggle.
-        bool hasAlternateIndex = Loader::get()->isModLoaded("alphii.alt-index") ||
+        bool hasAlternateIndex = Loader::get()->isModLoaded("lil2kki.unverified-mods") ||
+            Loader::get()->isModLoaded("alphii.alt-index") ||
             Loader::get()->isModLoaded("opengeode.index") ||
             Loader::get()->isModLoaded("geode.opengeode-index");
         if (hasAlternateIndex) {
-            auto indexesLabel = CCLabelBMFont::create("Index", "bigFont.fnt");
-            indexesLabel->setID("emi-indexes-label");
-            indexesLabel->setScale(.42f);
-            indexesLabel->setAnchorPoint({0.f, .5f});
-            indexesLabel->setPosition({18.f, 20.f});
-            m_buttonMenu->addChild(indexesLabel);
+            // Open Geode Index adds its own Alt. Index toggle at (20,45)
+            // and label at (32,45). Replace only those two controls; leave
+            // its separate Unverified row untouched.
+            auto children = CCArrayExt<CCNode*>(m_buttonMenu->getChildren());
+            for (auto child : children) {
+                auto pos = child->getPosition();
+                if (std::abs(pos.x - 20.f) < 2.f && std::abs(pos.y - 45.f) < 2.f &&
+                    typeinfo_cast<CCMenuItemToggler*>(child)) {
+                    child->removeFromParent();
+                    continue;
+                }
+                if (auto label = typeinfo_cast<CCLabelBMFont*>(child)) {
+                    if (label->getString() == "Alt. Index" &&
+                        std::abs(pos.x - 32.f) < 2.f && std::abs(pos.y - 45.f) < 2.f) {
+                        label->removeFromParent();
+                    }
+                }
+            }
+            auto indexLabel = CCLabelBMFont::create("Index", "bigFont.fnt");
+            indexLabel->setID("emi-alt-index-label");
+            indexLabel->setScale(.325f);
+            indexLabel->setAnchorPoint({0.f, .5f});
+            indexLabel->setPosition({32.f, 45.f});
+            m_buttonMenu->addChild(indexLabel);
         } else {
             auto unv = CCMenuItemExt::createTogglerWithStandardSprites(.6f,
                 [](CCMenuItemToggler*) {
