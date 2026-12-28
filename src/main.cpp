@@ -1846,8 +1846,10 @@ namespace emi {
                 });
 
             auto info = InfoAlertButton::create("Even More Indexes",
-                "<cg>Green</c>: Online   <co>Orange</c>: Semi-online\n"
-                "<cr>Red</c>: Offline   <c>Grey</c>: Invalid / Paused\n"
+                "<cg>Green</c>: Online\n"
+                "<co>Orange</c>: Semi-online\n"
+                "<cr>Red</c>: Offline\n"
+                "<c-888888>Grey</c>: Invalid / Paused\n"
                 "Select an index to route Geode through it.", 1.f);
             if (info) {
                 info->setID("emi-index-info");
