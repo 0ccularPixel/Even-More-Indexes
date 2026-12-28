@@ -2076,7 +2076,7 @@ class $modify(EvenMoreIndexesModsLayerHook, CCLayer) {
     }
 };
 $on_mod(Loaded) {
-    auto scale = CCFileUtils::sharedFileUtils()->getContentScaleFactor();
+    auto scale = CCDirector::sharedDirector()->getContentScaleFactor();
     auto suffix = scale >= 3.f ? "-uhd" : scale >= 1.5f ? "-hd" : "";
     CCSpriteFrameCache::sharedSpriteFrameCache()->addSpriteFramesWithFile(
         fmt::format("GJ_GameSheet03{}.plist", suffix).c_str());
