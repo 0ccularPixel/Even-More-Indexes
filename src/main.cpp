@@ -1129,8 +1129,8 @@ namespace emi {
             };
             if (m_tab == 0) {
                 addButton("Copy Source", "GJ_shareBtn_001.png", 100.f, 178.f, [] { copySelectedSource(); });
-                addButton("Import Backup", "GJ_importBtn_001.png", 260.f, 178.f, [] { importBackupFromFile(); });
-                addButton("Export Backup", "GJ_exportBtn_001.png", 100.f, 126.f, [] { exportBackupToFile(); });
+                addButton("Import Backup", "GJ_downloadsIcon_001.png", 260.f, 178.f, [] { importBackupFromFile(); });
+                addButton("Export Backup", "GJ_shareBtn_001.png", 100.f, 126.f, [] { exportBackupToFile(); });
                 addButton("Open API", "GJ_viewLevelsBtn_001.png", 260.f, 126.f, [] { openActiveAPI(); });
                 addButton("Copy URL", "GJ_copyBtn_001.png", 100.f, 74.f, [] { copyActiveURL(); });
             } else if (m_tab == 1) {
@@ -1144,7 +1144,7 @@ namespace emi {
                 auto particleCache = CCSpriteFrameCache::sharedSpriteFrameCache();
                 auto healthFrame = particleCache->spriteFrameByName("particle_355_001.png")
                     ? "particle_355_001.png" : "GJ_infoIcon_001.png";
-                addButton("Export Report", "GJ_exportBtn_001.png", 100.f, 178.f, [] { exportDiagnosticsToFile(); });
+                addButton("Export Report", "GJ_shareBtn_001.png", 100.f, 178.f, [] { exportDiagnosticsToFile(); });
                 addButton("Health Details", healthFrame, 260.f, 178.f, [] { showSelectedHealth(); });
                 addButton("Remove Offline", "GJ_trashBtn_001.png", 100.f, 126.f, [] { removeUnavailableSources(); });
                 addButton("Copy Report", "GJ_copyBtn_001.png", 260.f, 126.f, [] { copyDiagnosticsReport(); });
@@ -1152,7 +1152,7 @@ namespace emi {
                 addButton("Connections", "GJ_infoIcon_001.png", 100.f, 178.f, [] { copyDiagnosticsReport(); });
                 addButton("Active Health", "GJ_infoIcon_001.png", 260.f, 178.f, [] { showSelectedHealth(); });
                 addButton("Open Active API", "GJ_viewLevelsBtn_001.png", 100.f, 126.f, [] { openActiveAPI(); });
-                addButton("Export Report", "GJ_exportBtn_001.png", 260.f, 126.f, [] { exportDiagnosticsToFile(); });
+                addButton("Export Report", "GJ_shareBtn_001.png", 260.f, 126.f, [] { exportDiagnosticsToFile(); });
             }
         }
 
@@ -1197,7 +1197,7 @@ namespace emi {
             setContentSize({240.f, 154.f});
             setAnchorPoint({0.5f, 0.5f});
             m_onClose = std::move(onClose);
-            auto panel = CCLayerColor::create({22, 29, 43, 245}, 220.f, 112.f);
+            auto panel = CCLayerColor::create({38, 38, 42, 248}, 240.f, 154.f);
             panel->setAnchorPoint({0.f, 0.f});
             panel->setPosition({0.f, 0.f});
             addChild(panel);
@@ -1867,9 +1867,9 @@ namespace emi {
                     auto popup = IndexToolsPopup::create([this] { this->refresh(); });
                     if (popup) popup->show();
                 });
-            addButton(bottomRight, "emi-index-import", "GJ_importBtn_001.png",
+            addButton(bottomRight, "emi-index-import", "GJ_downloadsIcon_001.png",
                 {338.f, 12.f}, 1.30625f, 1.15f, [] { importBackupFromFile(); });
-            addButton(bottomRight, "emi-index-export", "GJ_exportBtn_001.png",
+            addButton(bottomRight, "emi-index-export", "GJ_shareBtn_001.png",
                 {375.f, 12.f}, 1.30625f, 1.15f, [] { exportBackupToFile(); });
             addButton(bottomRight, "emi-index-add", "geode.loader/file-add.png",
                 {418.f, 12.f}, 1.54f, 1.12f, [this] {
