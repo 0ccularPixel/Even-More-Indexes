@@ -46,7 +46,9 @@ namespace emi {
     static std::vector<IndexSource> sources;
     static int selected = 0;
     static std::string indexSearchText;
-    static int indexFilterMode = 0; // 0 all, 1 pinned, 2 online, 3 offline
+    static int indexFilterMode = 0; // 0 all, 1 pinned, 2 online, 3 partial, 4 offline, 5 invalid, 6 verified, 7 unverified
+    static int indexSortMode = 0; // 0 default, 1 A-Z, 2 recently listed, 3 Z-A
+    static std::unordered_set<std::string> healthChecksInFlight;
     static bool enabled = false;
     static bool unverified = false;
     static std::string latestVersion = "xd";
@@ -1228,6 +1230,61 @@ namespace emi {
         }
     };
 
+    class IndexChoicePopup : public Popup {
+        std::string m_title;
+        std::vector<std::pair<std::string, int>> m_choices;
+        int m_selected = 0;
+        std::function<void(int)> m_onSelect;
+        bool init(std::string title, std::vector<std::pair<std::string, int>> choices,
+            int selected, std::function<void(int)> onSelect) {
+            m_title = std::move(title);
+            m_choices = std::move(choices);
+            m_selected = selected;
+            m_onSelect = std::move(onSelect);
+            if (!Popup::init(260.f, 270.f)) return false;
+            setTitle(m_title);
+            auto menu = CCMenu::create();
+            menu->setPosition({0.f, 0.f});
+            menu->setContentSize({240.f, 220.f});
+            m_mainLayer->addChild(menu);
+            float y = 211.f;
+            for (auto const& choice : m_choices) {
+                auto value = choice.second;
+                auto toggle = CCMenuItemExt::createTogglerWithStandardSprites(.55f,
+                    [this, value](CCMenuItemToggler* item) {
+                        m_selected = value;
+                        if (m_onSelect) m_onSelect(value);
+                        buildChoices();
+                    });
+                toggle->toggle(value == m_selected);
+                toggle->setPosition({34.f, y});
+                menu->addChild(toggle);
+                auto label = CCLabelBMFont::create(choice.first.c_str(), "bigFont.fnt");
+                label->setScale(.42f);
+                label->setAnchorPoint({0.f, .5f});
+                label->setPosition({58.f, y});
+                menu->addChild(label);
+                y -= 28.f;
+            }
+            return true;
+        }
+        void buildChoices() {
+            // Keep the popup open so users can compare and change the active
+            // checkbox without reopening it.
+            if (m_onSelect) m_onSelect(m_selected);
+        }
+    public:
+        static IndexChoicePopup* create(std::string title,
+            std::vector<std::pair<std::string, int>> choices, int selected,
+            std::function<void(int)> onSelect) {
+            auto ret = new IndexChoicePopup();
+            if (ret && ret->init(std::move(title), std::move(choices), selected, std::move(onSelect))) {
+                ret->autorelease(); return ret;
+            }
+            delete ret; return nullptr;
+        }
+    };
+
     class IndexManagerPopup : public Popup {
         ScrollLayer* m_list = nullptr;
         NineSlice* m_listBackground = nullptr;
@@ -1237,15 +1294,15 @@ namespace emi {
 
         void buildSearchControls() {
             if (m_searchInput) return;
-            m_searchInput = TextInput::create(190.f, "Search indexes");
+            m_searchInput = TextInput::create(170.f, "Search indexes");
             if (m_searchInput) {
                 m_searchInput->setID("emi-index-search");
-                m_searchInput->setPosition({125.f, 224.f});
+                m_searchInput->setPosition({105.f, 224.f});
                 m_searchInput->setFontScale(.48f);
                 m_searchInput->setPlaceholderScale(.48f);
                 m_searchInput->setCallback([this](std::string const& value) {
                     indexSearchText = value;
-                    rebuildList();
+                    rebuildList(false);
                 });
                 m_mainLayer->addChild(m_searchInput, 5);
             }
@@ -1256,28 +1313,49 @@ namespace emi {
             auto menu = CCMenu::create();
             menu->setPosition({0.f, 0.f});
             m_filterControls->addChild(menu);
-            auto addFilter = [&](char const* label, float x, int mode) {
-                auto button = CCMenuItemExt::createSpriteExtra(
-                    ButtonSprite::create(label, "bigFont.fnt", "GJ_button_01.png", .34f),
-                    [this, mode](auto) {
-                        indexFilterMode = mode;
-                        rebuildList();
-                    });
-                button->setPosition({x, 224.f});
-                menu->addChild(button);
+            auto addIcon = [&](char const* id, char const* frame, float x, std::function<void()> callback, float scale = .62f) {
+                auto sprite = CCSprite::createWithSpriteFrameName(frame);
+                auto item = CCMenuItemExt::createSpriteExtra(sprite, [callback = std::move(callback)](auto) { callback(); });
+                item->setID(id);
+                if (sprite) sprite->setScale(scale);
+                item->setPosition({x, 224.f});
+                menu->addChild(item);
             };
-            addFilter("All", 260.f, 0);
-            addFilter("Pinned", 310.f, 1);
-            addFilter("Online", 360.f, 2);
-            addFilter("Off", 405.f, 3);
+            addIcon("emi-index-clear-filter", "GJ_deleteIcon_001.png", 215.f, [this] {
+                indexSearchText.clear();
+                indexFilterMode = 0;
+                if (m_searchInput) m_searchInput->setString("");
+                rebuildList(false);
+            }, .52f);
+            addIcon("emi-index-filter-pinned", "geode.loader/pin.png", 246.f, [this] {
+                indexFilterMode = indexFilterMode == 1 ? 0 : 1;
+                rebuildList(false);
+            }, .58f);
+            addIcon("emi-index-filter-online", "geode.loader/globe.png", 277.f, [this] {
+                indexFilterMode = indexFilterMode == 2 ? 0 : 2;
+                rebuildList(false);
+            }, .58f);
+            addIcon("emi-index-sort", "GJ_sortIcon_001.png", 326.f, [this] {
+                auto popup = IndexChoicePopup::create("Sort Indexes",
+                    {{"Default", 0}, {"A-Z", 1}, {"Recently Listed", 2}, {"Z-A", 3}},
+                    indexSortMode, [this](int mode) { indexSortMode = mode; rebuildList(false); });
+                if (popup) popup->show();
+            }, .62f);
+            addIcon("emi-index-filters", "GJ_filterIcon_001.png", 372.f, [this] {
+                auto popup = IndexChoicePopup::create("Filter Indexes",
+                    {{"All Indexes", 0}, {"Pinned", 1}, {"Online", 2}, {"Semi-online", 3},
+                     {"Offline", 4}, {"Invalid", 5}, {"Verified", 6}, {"Unverified", 7}},
+                    indexFilterMode, [this](int mode) { indexFilterMode = mode; rebuildList(false); });
+                if (popup) popup->show();
+            }, .62f);
         }
 
         void refresh() {
             save();
-            rebuildList();
+            rebuildList(true);
         }
 
-        void rebuildList() {
+        void rebuildList(bool forceHealthChecks = false) {
             if (m_list) {
                 m_mainLayer->removeChild(m_list, true);
                 m_list = nullptr;
@@ -1332,10 +1410,36 @@ namespace emi {
             }
             if (indexFilterMode == 3) {
                 auto report = healthReports.find(source.apiURL);
-                if (report == healthReports.end() ||
-                    (report->second.state != "Offline" && report->second.state != "Invalid")) continue;
+                if (report == healthReports.end() || report->second.state != "Partial") continue;
             }
+            if (indexFilterMode == 4) {
+                auto report = healthReports.find(source.apiURL);
+                if (report == healthReports.end() || report->second.state != "Offline") continue;
+            }
+            if (indexFilterMode == 5) {
+                auto report = healthReports.find(source.apiURL);
+                if (report == healthReports.end() || report->second.state != "Invalid") continue;
+            }
+            if (indexFilterMode == 6 && source.apiURL != "https://api.geode-sdk.org" &&
+                source.apiURL != "https://open-geode.ir") continue;
+            if (indexFilterMode == 7 && (source.apiURL == "https://api.geode-sdk.org" ||
+                source.apiURL == "https://open-geode.ir")) continue;
             visibleSources.push_back(sourceIndex);
+        }
+        if (indexSortMode != 0) {
+            std::stable_sort(visibleSources.begin(), visibleSources.end(), [](size_t left, size_t right) {
+                auto const& a = sources[left];
+                auto const& b = sources[right];
+                if (a.pinned != b.pinned) return a.pinned;
+                if (indexSortMode == 2) return left > right;
+                auto lower = [](std::string value) {
+                    std::transform(value.begin(), value.end(), value.begin(),
+                        [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+                    return value;
+                };
+                auto an = lower(a.name), bn = lower(b.name);
+                return indexSortMode == 3 ? an > bn : an < bn;
+            });
         }
         for (size_t visibleIndex = 0; visibleIndex < visibleSources.size(); ++visibleIndex) {
             size_t i = visibleSources[visibleIndex];
@@ -1401,11 +1505,15 @@ namespace emi {
             auto requestStarted = std::chrono::steady_clock::now();
             Ref<CCLabelBMFont> statusLabelRef = statusLabel;
             Ref<CCDrawNode> statusInnerRef = statusInner;
-            if (Mod::get()->getSettingValue<bool>("check-index-health")) async::spawn(
+            auto existingHealth = healthReports.find(checkedURL);
+            bool shouldCheck = Mod::get()->getSettingValue<bool>("check-index-health") &&
+                (forceHealthChecks || existingHealth == healthReports.end());
+            if (shouldCheck && (forceHealthChecks || healthChecksInFlight.insert(checkedURL).second)) async::spawn(
                 web::WebRequest().timeout(asp::Duration::fromSecs(
                     Mod::get()->getSettingValue<int>("health-check-timeout")
                 )).get(statusURL),
                 [statusLabelRef, statusInnerRef, checkedURL, requestStarted](web::WebResponse response) {
+                    healthChecksInFlight.erase(checkedURL);
                     if (!statusLabelRef || !statusInnerRef) return;
                     auto statusLabel = statusLabelRef;
                     auto statusInner = statusInnerRef;
@@ -1506,7 +1614,7 @@ namespace emi {
                     };
                 }
             );
-            else {
+            else if (!Mod::get()->getSettingValue<bool>("check-index-health")) {
                 healthReports[checkedURL] = {
                     "Paused", 0, 0, "Health checks are disabled in EMI settings."
                 };
@@ -1515,6 +1623,18 @@ namespace emi {
                 statusLabel->setColor({155, 155, 155});
                 statusInner->clear();
                 statusInner->drawDot({0.f, 0.f}, 2.4f, ccc4f(0.48f, 0.48f, 0.48f, 1.f));
+            } else if (existingHealth != healthReports.end()) {
+                auto const& cached = existingHealth->second;
+                ccColor4F dot = ccc4f(.48f, .48f, .48f, 1.f);
+                ccColor3B color = {155, 155, 155};
+                if (cached.state == "Online") { dot = ccc4f(.16f, .82f, .34f, 1.f); color = {65, 220, 105}; }
+                else if (cached.state == "Partial") { dot = ccc4f(.95f, .58f, .12f, 1.f); color = {245, 170, 65}; }
+                else if (cached.state == "Offline") { dot = ccc4f(.9f, .18f, .18f, 1.f); color = {225, 75, 75}; }
+                statusLabel->setString(cached.state.c_str());
+                statusLabel->setPositionX(171.f);
+                statusLabel->setColor(color);
+                statusInner->clear();
+                statusInner->drawDot({0.f, 0.f}, 2.4f, dot);
             }
 
             auto pinIcon = CCSprite::createWithSpriteFrameName("geode.loader/pin.png");
@@ -1741,30 +1861,26 @@ namespace emi {
 
             // Bottom-right cluster, ordered exactly like the edited reference.
             addButton(bottomRight, "emi-index-tools", "sideBtn_config_001.png",
-                {291.f, 12.f}, 1.30625f, 1.15f, [this] {
+                {302.f, 12.f}, 1.30625f, 1.15f, [this] {
                     auto popup = IndexToolsPopup::create([this] { this->refresh(); });
                     if (popup) popup->show();
                 });
             addButton(bottomRight, "emi-index-import", "GJ_importBtn_001.png",
-                {333.f, 12.f}, 1.30625f, 1.15f, [] { importBackupFromFile(); });
+                {338.f, 12.f}, 1.30625f, 1.15f, [] { importBackupFromFile(); });
             addButton(bottomRight, "emi-index-export", "GJ_exportBtn_001.png",
-                {382.f, 12.f}, 1.30625f, 1.15f, [] { exportBackupToFile(); });
+                {375.f, 12.f}, 1.30625f, 1.15f, [] { exportBackupToFile(); });
             addButton(bottomRight, "emi-index-add", "geode.loader/file-add.png",
                 {418.f, 12.f}, 1.54f, 1.12f, [this] {
                     auto editor = SourceEditorPopup::create(-1, [this] { this->refresh(); });
                     if (editor) editor->show();
                 });
 
-            auto infoIcon = CCSprite::createWithSpriteFrameName("GJ_infoBtn_001.png");
-            auto info = CCMenuItemExt::createSpriteExtra(infoIcon, [this](auto) {
-                auto panel = IndexInfoPanel::create([] {});
-                if (!panel) return;
-                panel->setPosition({210.f, 140.f});
-                m_mainLayer->addChild(panel, 20);
-            });
+            auto info = InfoAlertButton::create("Even More Indexes",
+                "<cg>Green</c>: Online   <co>Orange</c>: Semi-online\n"
+                "<cr>Red</c>: Offline   <c>Grey</c>: Invalid / Paused\n"
+                "Select an index to route Geode through it.", 1.f);
             if (info) {
                 info->setID("emi-index-info");
-                if (infoIcon) infoIcon->setScale(.72f);
                 info->setPosition({418.f, 278.f});
                 topRight->addChild(info);
             }
@@ -1892,37 +2008,22 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
             if (!parent) return;
             if (auto reload = typeinfo_cast<CCMenuItem*>(parent->querySelector("right-actions-menu > reload-button"))) reload->activate();
         });
+        auto indexesLabel = CCLabelBMFont::create("Indexes", "bigFont.fnt");
+        indexesLabel->setID("emi-indexes-label");
+        indexesLabel->setScale(.42f);
+        indexesLabel->setAnchorPoint({0.f, .5f});
+        indexesLabel->setPosition({18.f, 20.f});
+        m_buttonMenu->addChild(indexesLabel);
+
         auto settingsIcon = CCSprite::createWithSpriteFrameName("GJ_optionsBtn_001.png");
         auto settings = CCMenuItemExt::createSpriteExtra(
             settingsIcon,
             [](auto) { emi::openManager(); });
         settings->setID("emi-indexes-entry");
-        settingsIcon->setScale(.32f);
+        if (settingsIcon) settingsIcon->setScale(.38f);
         settings->m_scaleMultiplier = 1.32f;
-        settings->setPosition({95.f, 45.f});
+        settings->setPosition({75.f, 20.f});
         m_buttonMenu->addChild(settings);
-
-        auto unv = CCMenuItemExt::createTogglerWithStandardSprites(.6f,
-            [](CCMenuItemToggler* item) {
-                emi::unverified = !emi::unverified;
-                emi::save();
-            });
-        unv->setID("emi-unverified-toggle");
-        unv->toggle(emi::unverified);
-        // Keep the unchecked sprite behind the checked sprite so the two
-        // standard toggle states cannot visually cover one another.
-        if (unv->m_offButton) unv->m_offButton->setZOrder(-1);
-        if (unv->m_onButton) unv->m_onButton->setZOrder(1);
-        unv->setPosition({20.f, 20.f});
-        m_buttonMenu->addChild(unv);
-
-        auto unvLabel = CCLabelBMFont::create("Unverified", "bigFont.fnt");
-        unvLabel->setID("emi-unverified-label");
-        unvLabel->setScale(.4f);
-        unvLabel->setAnchorPoint({0.f, .5f});
-        unvLabel->setPosition({32.f, 20.f});
-        unvLabel->setID("emi-unverified-label");
-        m_buttonMenu->addChild(unvLabel);
 
     }
 
@@ -1952,8 +2053,12 @@ class $modify(EvenMoreIndexesModsLayerHook, CCLayer) {
     }
 };
 $on_mod(Loaded) {
-    CCSpriteFrameCache::sharedSpriteFrameCache()->addSpriteFramesWithFile("GJ_GameSheet03-uhd.plist");
-    CCSpriteFrameCache::sharedSpriteFrameCache()->addSpriteFramesWithFile("GJ_GameSheet04-uhd.plist");
+    auto scale = CCFileUtils::sharedFileUtils()->getContentScaleFactor();
+    auto suffix = scale >= 3.f ? "-uhd" : scale >= 1.5f ? "-hd" : "";
+    CCSpriteFrameCache::sharedSpriteFrameCache()->addSpriteFramesWithFile(
+        fmt::format("GJ_GameSheet03{}.plist", suffix).c_str());
+    CCSpriteFrameCache::sharedSpriteFrameCache()->addSpriteFramesWithFile(
+        fmt::format("GJ_GameSheet04{}.plist", suffix).c_str());
     emi::load();
     web::WebRequestInterceptEvent().listen(
         [](std::string_view, web::WebRequest& req) {
