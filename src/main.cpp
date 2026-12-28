@@ -1194,7 +1194,7 @@ namespace emi {
         std::function<void()> m_onClose;
         bool init(std::function<void()> onClose) {
             if (!CCNode::init()) return false;
-            setContentSize({220.f, 112.f});
+            setContentSize({240.f, 154.f});
             setAnchorPoint({0.5f, 0.5f});
             m_onClose = std::move(onClose);
             auto panel = CCLayerColor::create({22, 29, 43, 245}, 220.f, 112.f);
@@ -1203,7 +1203,7 @@ namespace emi {
             addChild(panel);
             auto title = CCLabelBMFont::create("INDEX INFO", "goldFont.fnt");
             title->setScale(.52f);
-            title->setPosition({110.f, 94.f});
+            title->setPosition({120.f, 132.f});
             addChild(title);
             auto line = [&](char const* text, float y, ccColor3B color) {
                 auto label = CCLabelBMFont::create(text, "bigFont.fnt");
@@ -1213,9 +1213,11 @@ namespace emi {
                 label->setPosition({12.f, y});
                 addChild(label);
             };
-            line("Green: Online   Orange: Partial", 70.f, {130, 235, 145});
-            line("Red: Offline   Grey: Invalid / Paused", 49.f, {215, 215, 215});
-            line("Select an index to route Geode through it.", 28.f, {220, 220, 220});
+            line("Green: Online", 104.f, {130, 235, 145});
+            line("Orange: Semi-online", 84.f, {245, 170, 65});
+            line("Red: Offline", 64.f, {235, 90, 90});
+            line("Grey: Invalid / Paused", 44.f, {175, 175, 175});
+            line("Select an index to route Geode through it.", 22.f, {220, 220, 220});
             auto menu = CCMenu::create();
             menu->setPosition({0.f, 0.f});
             auto close = CCMenuItemExt::createSpriteExtra(
@@ -1225,7 +1227,7 @@ namespace emi {
                     this->removeFromParent();
                 }
             );
-            close->setPosition({202.f, 94.f});
+            close->setPosition({222.f, 132.f});
             menu->addChild(close);
             addChild(menu, 2);
             return true;
@@ -1350,12 +1352,12 @@ namespace emi {
                 if(m_searchInput)m_searchInput->setString("");
                 rebuildList(false);buildSearchControlsRefreshState();
             });
-            add("emi-index-sort","GJ_sortIcon_001.png",326.f,indexSortMode!=0,[this]{
+            add("emi-index-sort","GJ_arrow_02_001.png",326.f,indexSortMode!=0,[this]{
                 auto p=IndexChoicePopup::create("Sort Indexes",{{"Default",0},{"A-Z",1},{"Recently Listed",2},{"Z-A",3}},indexSortMode,false,[this](int mode){
                     indexSortMode=mode;rebuildList(false);buildSearchControlsRefreshState();
                 });if(p)p->show();
             });
-            add("emi-index-filters","GJ_filterIcon_001.png",360.f,!activeIndexTags.empty(),[this]{
+            add("emi-index-filters","GJ_optionsBtn_001.png",360.f,!activeIndexTags.empty(),[this]{
                 auto p=IndexChoicePopup::create("Filter Indexes",{{"Pinned",1},{"Online",2},{"Semi-online",3},{"Offline",4},{"Invalid",5},{"Verified",6},{"Unverified",7}},0,true,[this](int){
                     rebuildList(false);buildSearchControlsRefreshState();
                 });if(p)p->show();
@@ -1875,17 +1877,19 @@ namespace emi {
                     if (editor) editor->show();
                 });
 
-            auto info = InfoAlertButton::create("Even More Indexes",
-                "<cg>Green</c>: Online\n"
-                "<co>Orange</c>: Semi-online\n"
-                "<cr>Red</c>: Offline\n"
-                "<c-888888>Grey</c>: Invalid / Paused\n"
-                "Select an index to route Geode through it.", 1.f);
-            if (info) {
-                info->setID("emi-index-info");
-                info->setPosition({418.f, 278.f});
-                topRight->addChild(info);
-            }
+            auto infoIcon = CCSprite::createWithSpriteFrameName("GJ_infoIcon_001.png");
+            auto info = CCMenuItemExt::createSpriteExtra(infoIcon, [](auto) {
+                auto panel = IndexInfoPanel::create({});
+                if (panel) {
+                    auto size = CCDirector::sharedDirector()->getWinSize();
+                    panel->setPosition({size.width / 2.f, size.height / 2.f});
+                    CCScene::get()->addChild(panel, 100);
+                }
+            });
+            info->setID("emi-index-info");
+            if (infoIcon) infoIcon->setScale(.62f);
+            info->setPosition({418.f, 278.f});
+            topRight->addChild(info);
         }
         bool init() {
             if (!Popup::init(420.f, 280.f)) return false;
