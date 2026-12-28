@@ -1130,6 +1130,8 @@ namespace emi {
                         if (std::string(frame) == "particle_355_001.png") iconScale = 1.365f;
                         else if (std::string(frame) == "GJ_importBtn_001.png" ||
                                  std::string(frame) == "GJ_exportBtn_001.png") iconScale = 1.145f;
+                        else if (std::string(frame) == "GJ_viewLevelsBtn_001.png") iconScale = .67f;
+                        else if (std::string(frame) == "GJ_deleteIcon_001.png" && std::string(label) == "Remove Offline") iconScale = .945f;
                         icon->setScale(iconScale);
                         icon->setPosition({20.f, 21.f});
                         bg->addChild(icon, 2);
@@ -1146,11 +1148,11 @@ namespace emi {
                 addAction("Open API", "GJ_viewLevelsBtn_001.png", 278.f, 94.f, [] { openActiveAPI(); });
                 addAction("Copy API URL", "GJ_shareBtn_001.png", 112.f, 43.f, [] { copyActiveURL(); });
             } else if (m_tab == 1) {
-                addAction("Sort A-Z", "GJ_arrow_02_001.png", 112.f, 145.f, [] { sortSourcesAlphabetically(); });
+                addAction("Sort A-Z", "GJ_sortIcon_001.png", 112.f, 145.f, [] { sortSourcesAlphabetically(); });
                 addAction("Sort by Health", "GJ_updateBtn_001.png", 278.f, 145.f, [] { sortSourcesByHealth(); });
                 addAction("Pin Selected", "geode.loader/pin.png", 112.f, 94.f, [] { pinSelectedSource(true); });
                 addAction("Unpin Selected", "geode.loader/pin.png", 278.f, 94.f, [] { pinSelectedSource(false); });
-                addAction("Move to Top", "GJ_arrow_02_001.png", 112.f, 43.f, [] { moveSelectedToGroupTop(); });
+                addAction("Move to Top", "GJ_sortIcon_001.png", 112.f, 43.f, [] { moveSelectedToGroupTop(); });
                 addAction("Clear Pins", "GJ_deleteIcon_001.png", 278.f, 43.f, [] { unpinAllSources(); });
             } else if (m_tab == 2) {
                 addAction("Export Report", "GJ_shareBtn_001.png", 112.f, 145.f, [] { exportDiagnosticsToFile(); });
@@ -1187,7 +1189,8 @@ namespace emi {
                 if (!icon && std::string(frame) == "particle_355_001.png")
                     icon = CCSprite::createWithSpriteFrameName("particle_35_001.png");
                 if (icon) {
-                    icon->setScale(std::string(frame) == "particle_355_001.png" ? 1.365f : .34f);
+                    icon->setScale(std::string(frame) == "particle_355_001.png" ? 1.365f :
+                                   std::string(frame) == "GJ_sortIcon_001.png" ? .84f : .34f);
                     icon->setPosition({17.f, 19.f});
                     bg->addChild(icon, 2);
                 }
@@ -1260,6 +1263,7 @@ namespace emi {
                 else if(value==5) frame="GJ_infoIcon_001.png";
                 else if(value==6) frame="GJ_starBtn_001.png";
                 else if(value==7) frame="GJ_checkOff_001.png";
+                 else if(!m_multi && value==0) frame="GJ_sortIcon_001.png";
                 if(frame) {
                     auto icon=CCSprite::createWithSpriteFrameName(frame);
                     if(icon) { icon->setScale(.38f); icon->setPosition({20.f,14.5f}); bg->addChild(icon,2); }
@@ -1272,6 +1276,34 @@ namespace emi {
             scroll->m_contentLayer->updateLayout();
             scroll->scrollToTop();
             m_mainLayer->addChild(scroll);
+
+            if (m_multi) {
+                auto clearBG = NineSlice::create("GJ_button_01-uhd.png");
+                if (clearBG) {
+                    clearBG->setContentSize({112.f, 28.f});
+                    auto clearItem = CCMenuItemExt::createSpriteExtra(clearBG, [this](auto) {
+                        activeIndexTags.clear();
+                        if (m_onSelect) m_onSelect(0);
+                        this->removeFromParent();
+                    });
+                    auto deleteIcon = CCSprite::createWithSpriteFrameName("GJ_deleteIcon_001.png");
+                    if (deleteIcon) {
+                        deleteIcon->setScale(.42f);
+                        deleteIcon->setPosition({18.f,14.f});
+                        clearBG->addChild(deleteIcon,2);
+                    }
+                    auto clearLabel = CCLabelBMFont::create("Clear", "bigFont.fnt");
+                    clearLabel->setScale(.38f);
+                    clearLabel->setAnchorPoint({0.f,.5f});
+                    clearLabel->setPosition({34.f,14.f});
+                    clearBG->addChild(clearLabel,2);
+                    clearItem->setPosition({150.f,22.f});
+                    auto clearMenu = CCMenu::create();
+                    clearMenu->setPosition({0.f,0.f});
+                    clearMenu->addChild(clearItem);
+                    m_mainLayer->addChild(clearMenu);
+                }
+            }
             return true;
         }
     public:
