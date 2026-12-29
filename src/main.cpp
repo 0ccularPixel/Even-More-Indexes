@@ -1152,7 +1152,6 @@ namespace emi {
         }
     };
 
-#if defined(GEODE_IS_ANDROID) || defined(GEODE_IS_MACOS)
     static void showUnsupportedPlatformNotice() {
         if (Mod::get()->getSavedValue<bool>("unsupported-platform-notice-shown", false)) return;
         if (auto popup = UnsupportedPlatformPopup::create()) {
@@ -1160,7 +1159,6 @@ namespace emi {
             popup->show();
         }
     }
-#endif
 
     class IndexToolsPopup : public Popup {
         CCNode* m_content = nullptr;
@@ -1234,6 +1232,9 @@ namespace emi {
                 addAction("Active Health", "particle_355_001.png", 278.f, 145.f, [] { showSelectedHealth(); });
                 addAction("Open Active API", "GJ_viewLevelsBtn_001.png", 112.f, 94.f, [] { openActiveAPI(); });
                 addAction("Export Report", "GJ_shareBtn_001.png", 278.f, 94.f, [] { exportDiagnosticsToFile(); });
+                addAction("Preview Platform Notice", "exMark_001.png", 112.f, 43.f, [] {
+                    if (auto popup = UnsupportedPlatformPopup::create()) popup->show();
+                });
             }
         }
         void buildTabs() {
