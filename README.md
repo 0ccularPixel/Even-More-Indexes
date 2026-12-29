@@ -18,7 +18,7 @@ Switch between compatible mod indexes in Geode's native browser.
 - Independently filter unverified mods.
 ## Install
 
-Download the universal `.geode` package from [GitHub Actions](https://github.com/0ccularPixel/Even-More-Indexes/actions/workflows/build.yml), extract it, and install it with Geode.
+Download the `.geode` mod from [Releases](https://example.com), and install it with Geode.
 
 ## Use
 
