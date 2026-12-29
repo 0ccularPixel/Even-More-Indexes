@@ -10,7 +10,7 @@
   "name": "Even More Indexes",
   "version": "v1.0.0",
   "developer": "OccularPixel",
-  "description": "Manage Geode mod indexes from the native browser.",
+  "description": "Switch mod indexes in Geode's browser.",
   "links": {
     "source": "https://github.com/0ccularPixel/Even-More-Indexes"
   },
