@@ -1,7 +1,5 @@
 # Even More Indexes
 
-![Even More Indexes](resources/logo.png)
-
 Switch between compatible mod indexes in Geode's native browser.
 
 **Targets:** Geode 6.2.0 · Geometry Dash 2.2091 · Windows, Android, macOS and iOS
