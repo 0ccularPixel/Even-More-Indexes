@@ -1092,6 +1092,71 @@ namespace emi {
             "Geode Official is now selected and Custom routing has been enabled.", "OK")->show();
     }
 
+    class UnsupportedPlatformPopup : public Popup {
+        bool init() {
+            if (!Popup::init(360.f, 190.f)) return false;
+            setTitle("Platform Testing Notice");
+
+            auto leftMark = CCSprite::createWithSpriteFrameName("exMark_001.png");
+            auto rightMark = CCSprite::createWithSpriteFrameName("exMark_001.png");
+            if (leftMark) {
+                leftMark->setScale(.58f);
+                leftMark->setPosition({45.f, 112.f});
+                m_mainLayer->addChild(leftMark);
+            }
+            if (rightMark) {
+                rightMark->setScale(.58f);
+                rightMark->setPosition({315.f, 112.f});
+                m_mainLayer->addChild(rightMark);
+            }
+
+            auto message = CCLabelBMFont::create(
+                "This mod could not be tested on Android or macOS because the developer does not have access to those devices. If you encounter any bugs, please report them on the GitHub Issues page.",
+                "bigFont.fnt");
+            if (message) {
+                message->setScale(.38f);
+                message->setWidth(245.f);
+                message->setAlignment(kCCTextAlignmentCenter);
+                message->setPosition({180.f, 111.f});
+                m_mainLayer->addChild(message);
+            }
+
+            auto menu = CCMenu::create();
+            menu->setPosition({180.f, 38.f});
+            menu->setLayout(RowLayout::create()->setGap(12.f));
+
+            auto dismiss = CCMenuItemExt::createSpriteExtra(
+                ButtonSprite::create("Dismiss", "goldFont.fnt", "GJ_button_01.png", .62f),
+                [this](auto) { this->onClose(nullptr); });
+            auto issues = CCMenuItemExt::createSpriteExtra(
+                ButtonSprite::create("Open Issues", "goldFont.fnt", "GJ_button_01.png", .62f),
+                [](auto) { utils::web::openLinkInBrowser("https://github.com/0ccularPixel/Even-More-Indexes/issues"); });
+            menu->addChild(dismiss);
+            menu->addChild(issues);
+            menu->updateLayout();
+            m_mainLayer->addChild(menu);
+            return true;
+        }
+    public:
+        static UnsupportedPlatformPopup* create() {
+            auto ret = new UnsupportedPlatformPopup();
+            if (ret && ret->init()) {
+                ret->autorelease();
+                return ret;
+            }
+            delete ret;
+            return nullptr;
+        }
+    };
+
+#if defined(GEODE_IS_ANDROID) || defined(GEODE_IS_MACOS)
+    static void showUnsupportedPlatformNotice() {
+        if (Mod::get()->getSavedValue<bool>("unsupported-platform-notice-shown", false)) return;
+        Mod::get()->setSavedValue("unsupported-platform-notice-shown", true);
+        if (auto popup = UnsupportedPlatformPopup::create()) popup->show();
+    }
+#endif
+
     class IndexToolsPopup : public Popup {
         CCNode* m_content = nullptr;
         CCNode* m_tabs = nullptr;
@@ -2106,7 +2171,7 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
         settings->setID("emi-indexes-entry");
         if (settingsIcon) settingsIcon->setScale(.38f);
         settings->m_scaleMultiplier = 1.32f;
-        settings->setPosition(hasAlternateIndex ? ccp(75.f, 45.f) : ccp(95.f, 45.f));
+        settings->setPosition(hasAlternateIndex ? ccp(20.f, 45.f) : ccp(95.f, 45.f));
         m_buttonMenu->addChild(settings);
 
     }
@@ -2134,6 +2199,11 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
 class $modify(EvenMoreIndexesModsLayerHook, CCLayer) {
     void onEnter() {
         CCLayer::onEnter();
+#if defined(GEODE_IS_ANDROID) || defined(GEODE_IS_MACOS)
+        if (this->getID() == "MenuLayer") {
+            Loader::get()->queueInMainThread([] { emi::showUnsupportedPlatformNotice(); });
+        }
+#endif
         if (this->getID() != "ModsLayer") return;
         if (!Mod::get()->getSettingValue<bool>("quick-access-button")) return;
         auto menu = typeinfo_cast<CCMenu*>(this->querySelector("right-actions-menu"));
