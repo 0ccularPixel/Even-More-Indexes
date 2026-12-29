@@ -2030,56 +2030,35 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
             if (!parent) return;
             if (auto reload = typeinfo_cast<CCMenuItem*>(parent->querySelector("right-actions-menu > reload-button"))) reload->activate();
         });
-        bool hasAlternateIndex = Loader::get()->isModLoaded("lil2kki.open-geode-index") ||
-            Loader::get()->isModLoaded("alphii.alt-index") ||
-            Loader::get()->isModLoaded("opengeode.index") ||
-            Loader::get()->isModLoaded("geode.opengeode-index");
-        if (hasAlternateIndex) {
-            // Find the external mod's own "Alt. Index" label wherever it is
-            // nested in the native Filters popup. Its previous fixed-coordinate
-            // lookup missed when the menu layout changed between platforms.
-            CCLabelBMFont* altLabel = nullptr;
-            std::vector<CCNode*> nodes;
-            std::function<void(CCNode*)> collect = [&](CCNode* parent) {
-                if (!parent) return;
-                nodes.push_back(parent);
-                for (auto child : CCArrayExt<CCNode*>(parent->getChildren())) collect(child);
-            };
-            collect(this);
-            for (auto node : nodes) {
-                auto label = typeinfo_cast<CCLabelBMFont*>(node);
-                if (label && label->getString() == "Alt. Index") {
-                    altLabel = label;
-                    break;
+        // Open Geode Index's own source places Alt. Index at these exact
+        // coordinates in the native Filters popup: toggle (20,45), label (32,45).
+        // Identify the row by its label OR its source-defined toggle position;
+        // do not depend on a guessed mod ID or hook execution order.
+        bool hasAlternateIndex = false;
+        auto filterChildren = CCArrayExt<CCNode*>(m_buttonMenu->getChildren());
+        for (auto child : filterChildren) {
+            auto pos = child->getPosition();
+            if (auto label = typeinfo_cast<CCLabelBMFont*>(child)) {
+                if (label->getString() == "Alt. Index") {
+                    hasAlternateIndex = true;
+                    label->removeFromParent();
+                    continue;
                 }
             }
-            if (altLabel && altLabel->getParent()) {
-                auto labelParent = altLabel->getParent();
-                auto labelWorld = altLabel->getParent()->convertToWorldSpace(altLabel->getPosition());
-                CCMenuItemToggler* altToggle = nullptr;
-                float bestDistance = 1.0e9f;
-                for (auto node : nodes) {
-                    auto toggle = typeinfo_cast<CCMenuItemToggler*>(node);
-                    if (!toggle || !toggle->getParent()) continue;
-                    auto world = toggle->getParent()->convertToWorldSpace(toggle->getPosition());
-                    float dx = world.x - labelWorld.x;
-                    float dy = world.y - labelWorld.y;
-                    float distance = dx * dx + dy * dy;
-                    if (std::abs(dy) < 12.f && dx < 0.f && distance < bestDistance) {
-                        bestDistance = distance;
-                        altToggle = toggle;
-                    }
-                }
-                auto replacementLabel = CCLabelBMFont::create("Index", "bigFont.fnt");
-                if (replacementLabel) {
-                    replacementLabel->setID("emi-alt-index-label");
-                    replacementLabel->setScale(altLabel->getScale());
-                    replacementLabel->setAnchorPoint(altLabel->getAnchorPoint());
-                    replacementLabel->setPosition(altLabel->getPosition());
-                    labelParent->addChild(replacementLabel, altLabel->getZOrder());
-                }
-                altLabel->removeFromParent();
-                if (altToggle) altToggle->removeFromParent();
+            if (typeinfo_cast<CCMenuItemToggler*>(child) &&
+                std::abs(pos.x - 20.f) < 2.f && std::abs(pos.y - 45.f) < 2.f) {
+                hasAlternateIndex = true;
+                child->removeFromParent();
+            }
+        }
+        if (hasAlternateIndex) {
+            auto indexLabel = CCLabelBMFont::create("Index", "bigFont.fnt");
+            if (indexLabel) {
+                indexLabel->setID("emi-alt-index-label");
+                indexLabel->setScale(.325f);
+                indexLabel->setAnchorPoint({0.f, .5f});
+                indexLabel->setPosition({32.f, 45.f});
+                m_buttonMenu->addChild(indexLabel);
             }
         } else {
             auto unv = CCMenuItemExt::createTogglerWithStandardSprites(.6f,
