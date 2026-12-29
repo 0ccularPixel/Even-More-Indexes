@@ -1287,6 +1287,11 @@ namespace emi {
                             else activeIndexTags.erase(value);
                             bg->setColor(now?ccColor3B{125,190,255}:ccColor3B{255,255,255});
                             if(m_onSelect) m_onSelect(value);
+                        } else if(!now) {
+                            // Sort is single-select: tapping the active option
+                            // must not leave the menu with no selected ordering.
+                            sender->toggle(true);
+                            return;
                         } else if(now) {
                             m_selected=value;
                             for(size_t i=0;i<m_toggles.size();++i) {
