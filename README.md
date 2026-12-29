@@ -1,6 +1,8 @@
 # Even More Indexes
 
-A multi-source index manager for Geode's native mod browser. Add compatible index APIs, choose the active source, pin favourites, reorder priorities, and check connection health without replacing Geode's browser.
+![Even More Indexes](resources/logo.png)
+
+Switch between compatible mod indexes in Geode's native browser.
 
 **Targets:** Geode 6.2.0 · Geometry Dash 2.2091 · Windows, Android, macOS and iOS
 
