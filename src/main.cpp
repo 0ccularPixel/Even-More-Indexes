@@ -2040,14 +2040,16 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
         if (m_buttonMenu) {
             for (auto child : CCArrayExt<CCNode*>(m_buttonMenu->getChildren())) {
                 auto pos = child->getPosition();
+                bool isAltLabel = false;
                 if (auto label = typeinfo_cast<CCLabelBMFont*>(child)) {
-                    if (label->getString() == "Alt. Index" ||
-                        (std::abs(pos.x - 32.f) < 2.f && std::abs(pos.y - 45.f) < 2.f)) {
-                        hasAlternateIndex = true;
-                        removeAlternateControls.push_back(child);
-                    }
-                } else if (typeinfo_cast<CCMenuItemToggler*>(child) &&
-                    std::abs(pos.x - 20.f) < 2.f && std::abs(pos.y - 45.f) < 2.f) {
+                    isAltLabel = label->getString() == "Alt. Index";
+                }
+                // The upstream mod's row coordinates are part of its source
+                // implementation. Match the slots as well as the label text,
+                // so a different toggler subclass cannot leave the checkbox.
+                bool isAltLabelSlot = std::abs(pos.x - 32.f) < 2.f && std::abs(pos.y - 45.f) < 2.f;
+                bool isAltToggleSlot = std::abs(pos.x - 20.f) < 2.f && std::abs(pos.y - 45.f) < 2.f;
+                if (isAltLabel || isAltLabelSlot || isAltToggleSlot) {
                     hasAlternateIndex = true;
                     removeAlternateControls.push_back(child);
                 }
@@ -2092,6 +2094,11 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
             m_buttonMenu->addChild(unvLabel);
         }
 
+        if (m_buttonMenu) {
+            if (auto previous = m_buttonMenu->getChildByID("emi-indexes-entry")) {
+                previous->removeFromParent();
+            }
+        }
         auto settingsIcon = CCSprite::createWithSpriteFrameName("GJ_optionsBtn_001.png");
         auto settings = CCMenuItemExt::createSpriteExtra(
             settingsIcon,
