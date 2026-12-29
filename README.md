@@ -20,6 +20,8 @@ Mods loaded from custom indexes may be dangerous, so remember to be careful, and
 
 # Extras
 
-View the roadmap [Here](https://github.com/0ccularPixel/Even-More-Indexes/blob/main/roadmap.md)
-View in-dev build status [Here](https://github.com/0ccularPixel/Even-More-Indexes/actions)
-View or create issues [Here](https://github.com/0ccularPixel/Even-More-Indexes/issues)
+View the roadmap [Here](https://github.com/0ccularPixel/Even-More-Indexes/blob/main/roadmap.md),
+
+View in-dev build status [Here](https://github.com/0ccularPixel/Even-More-Indexes/actions),
+
+View or create issues [Here](https://github.com/0ccularPixel/Even-More-Indexes/issues).
