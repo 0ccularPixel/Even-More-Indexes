@@ -17,3 +17,9 @@ Mods loaded from custom indexes may be dangerous, so remember to be careful, and
  - Select the file named 'occularpixel.even-more-indexes.geode' in the file manager popup
  - Restart your game
 <img width="721" height="374" alt="image" src="https://github.com/user-attachments/assets/7cb7bbf3-b83b-4e4e-a879-38d6d557f670" />
+
+# Extras
+
+View the roadmap [Here](https://github.com/0ccularPixel/Even-More-Indexes/blob/main/roadmap.md)
+View in-dev build status [Here](https://github.com/0ccularPixel/Even-More-Indexes/actions)
+View or create issues [Here](https://github.com/0ccularPixel/Even-More-Indexes/issues)
