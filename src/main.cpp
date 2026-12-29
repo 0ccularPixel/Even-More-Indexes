@@ -2112,8 +2112,15 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
     void show() {
         FLAlertLayer::show();
         if (!CCScene::get()->querySelector("ModsLayer")) return;
-        if (typeinfo_cast<FiltersPopup*>(this)) setupForFiltersPopup();
-        if (typeinfo_cast<ModPopup*>(this)) setupForModPopup();
+        bool isFiltersPopup = typeinfo_cast<FiltersPopup*>(this) != nullptr;
+        bool isModPopup = typeinfo_cast<ModPopup*>(this) != nullptr;
+        // Open Geode Index hooks the same show() method. Defer our inspection
+        // until all mods have finished adding their controls to the popup.
+        Loader::get()->queueInMainThread([self = Ref(this), isFiltersPopup, isModPopup] {
+            if (!self) return;
+            if (isFiltersPopup) self->setupForFiltersPopup();
+            if (isModPopup) self->setupForModPopup();
+        });
     }
 };
 
