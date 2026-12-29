@@ -1231,10 +1231,8 @@ namespace emi {
             m_choices=std::move(choices); m_selected=selected; m_multi=multi; m_onSelect=std::move(onSelect);
             if(!Popup::init(300.f,230.f)) return false;
             setTitle(title);
-            // Match the main index switcher's scroll well: same rounded
-            // loader texture, warm tint, and opacity behind the clipping frame.
-            auto scrollBackground = NineSlice::create("geode.loader/black-square.png");
-            if (scrollBackground) {
+            auto scrollBackground=NineSlice::create("geode.loader/black-square.png");
+            if(scrollBackground) {
                 scrollBackground->setContentSize({260.f,132.f});
                 scrollBackground->setPosition({150.f,105.f});
                 scrollBackground->setColor({92,64,43});
@@ -1251,23 +1249,18 @@ namespace emi {
             scroll->m_contentLayer->setAnchorPoint({0.f,0.f});
             scroll->m_contentLayer->setLayout(ScrollLayer::createDefaultListLayout(4.f));
             scroll->m_contentLayer->setID("emi-tag-scroll-content");
+            m_toggles.clear();
+            m_rowBackgrounds.clear();
             for(auto const& choice:m_choices) {
                 int value=choice.second;
                 bool active=m_multi?activeIndexTags.count(value)!=0:value==m_selected;
                 auto row=CCNode::create(); row->setContentSize({260.f,31.f});
                 auto bg=NineSlice::create("GJ_button_01-uhd.png"); if(!bg) continue;
-                bg->setContentSize({252.f,29.f}); bg->setOpacity(active?255:175);
-                if(active) bg->setColor({125,190,255});
-                auto menu=CCMenu::create(); menu->setPosition({0.f,0.f});
-                auto item=CCMenuItemExt::createSpriteExtra(bg,[this,value,bg](auto) {
-                    if(m_multi) {
-                        if(activeIndexTags.count(value)) activeIndexTags.erase(value); else activeIndexTags.insert(value);
-                        bool now=activeIndexTags.count(value)!=0;
-                        bg->setOpacity(now?255:175); bg->setColor(now?ccColor3B{125,190,255}:ccColor3B{255,255,255});
-                    } else m_selected=value;
-                    if(m_onSelect) m_onSelect(value);
-                });
-                item->setPosition({130.f,15.5f});
+                bg->setContentSize({252.f,29.f});
+                bg->setPosition({126.f,15.5f});
+                bg->setOpacity(255);
+                bg->setColor(active?ccColor3B{125,190,255}:ccColor3B{255,255,255});
+                row->addChild(bg);
                 char const* frame=nullptr;
                 if(value==1) frame="geode.loader/pin.png";
                 else if(value==2) frame="geode.loader/globe.png";
@@ -1276,7 +1269,7 @@ namespace emi {
                 else if(value==5) frame="GJ_infoIcon_001.png";
                 else if(value==6) frame="GJ_starBtn_001.png";
                 else if(value==7) frame="GJ_checkOff_001.png";
-                 else if(!m_multi && value==0) frame="GJ_sortIcon_001.png";
+                else if(!m_multi && value==0) frame="GJ_sortIcon_001.png";
                 if(frame) {
                     auto icon=CCSprite::createWithSpriteFrameName(frame);
                     if(icon) { icon->setScale(.38f); icon->setPosition({20.f,14.5f}); bg->addChild(icon,2); }
@@ -1284,37 +1277,56 @@ namespace emi {
                 auto label=CCLabelBMFont::create(choice.first.c_str(),"bigFont.fnt");
                 label->setScale(.38f); label->setAnchorPoint({0.f,.5f});
                 label->setPosition({frame?37.f:18.f,14.5f}); bg->addChild(label,2);
-                menu->addChild(item); row->addChild(menu); scroll->m_contentLayer->addChild(row);
+                auto toggleMenu=CCMenu::create();
+                toggleMenu->setPosition({0.f,0.f});
+                auto toggle=CCMenuItemExt::createTogglerWithStandardSprites(.55f,
+                    [this,value,bg](CCMenuItemToggler* sender) {
+                        bool now=sender->isToggled();
+                        if(m_multi) {
+                            if(now) activeIndexTags.insert(value);
+                            else activeIndexTags.erase(value);
+                            bg->setColor(now?ccColor3B{125,190,255}:ccColor3B{255,255,255});
+                            if(m_onSelect) m_onSelect(value);
+                        } else if(now) {
+                            m_selected=value;
+                            for(size_t i=0;i<m_toggles.size();++i) {
+                                auto other=m_toggles[i];
+                                if(other && other!=sender) other->toggle(false);
+                                if(i<m_rowBackgrounds.size() && m_rowBackgrounds[i])
+                                    m_rowBackgrounds[i]->setColor(m_choices[i].second==value?ccColor3B{125,190,255}:ccColor3B{255,255,255});
+                            }
+                            if(m_onSelect) m_onSelect(value);
+                        }
+                    });
+                toggle->setID(fmt::format("emi-choice-toggle-{}",value));
+                toggle->toggle(active);
+                toggle->setPosition({231.f,15.5f});
+                toggleMenu->addChild(toggle);
+                row->addChild(toggleMenu);
+                m_toggles.push_back(toggle);
+                m_rowBackgrounds.push_back(bg);
+                scroll->m_contentLayer->addChild(row);
             }
             scroll->m_contentLayer->updateLayout();
             scroll->scrollToTop();
-            m_mainLayer->addChild(scroll, 2);
-
-            if (m_multi) {
-                auto clearBG = NineSlice::create("GJ_button_01-uhd.png");
-                if (clearBG) {
-                    clearBG->setContentSize({112.f, 28.f});
-                    auto clearItem = CCMenuItemExt::createSpriteExtra(clearBG, [this](auto) {
+            m_mainLayer->addChild(scroll,2);
+            if(m_multi) {
+                auto clearBG=NineSlice::create("GJ_button_01-uhd.png");
+                if(clearBG) {
+                    clearBG->setContentSize({112.f,28.f});
+                    auto clearItem=CCMenuItemExt::createSpriteExtra(clearBG,[this](auto) {
                         activeIndexTags.clear();
-                        if (m_onSelect) m_onSelect(0);
+                        if(m_onSelect) m_onSelect(0);
                         this->removeFromParent();
                     });
-                    auto deleteIcon = CCSprite::createWithSpriteFrameName("GJ_deleteIcon_001.png");
-                    if (deleteIcon) {
-                        deleteIcon->setScale(.42f);
-                        deleteIcon->setPosition({18.f,14.f});
-                        clearBG->addChild(deleteIcon,2);
-                    }
-                    auto clearLabel = CCLabelBMFont::create("Clear", "bigFont.fnt");
-                    clearLabel->setScale(.38f);
-                    clearLabel->setAnchorPoint({0.f,.5f});
-                    clearLabel->setPosition({34.f,14.f});
-                    clearBG->addChild(clearLabel,2);
+                    auto deleteIcon=CCSprite::createWithSpriteFrameName("GJ_deleteIcon_001.png");
+                    if(deleteIcon) { deleteIcon->setScale(.42f); deleteIcon->setPosition({18.f,14.f}); clearBG->addChild(deleteIcon,2); }
+                    auto clearLabel=CCLabelBMFont::create("Clear","bigFont.fnt");
+                    clearLabel->setScale(.38f); clearLabel->setAnchorPoint({0.f,.5f});
+                    clearLabel->setPosition({34.f,14.f}); clearBG->addChild(clearLabel,2);
                     clearItem->setPosition({150.f,22.f});
-                    auto clearMenu = CCMenu::create();
-                    clearMenu->setPosition({0.f,0.f});
-                    clearMenu->addChild(clearItem);
-                    m_mainLayer->addChild(clearMenu);
+                    auto clearMenu=CCMenu::create(); clearMenu->setPosition({0.f,0.f});
+                    clearMenu->addChild(clearItem); m_mainLayer->addChild(clearMenu);
                 }
             }
             return true;
