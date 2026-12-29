@@ -1130,7 +1130,10 @@ namespace emi {
                 [this](auto) { this->onClose(nullptr); });
             auto issues = CCMenuItemExt::createSpriteExtra(
                 ButtonSprite::create("Open Issues", "goldFont.fnt", "GJ_button_01.png", .62f),
-                [](auto) { utils::web::openLinkInBrowser("https://github.com/0ccularPixel/Even-More-Indexes/issues"); });
+                [this](auto) {
+                    utils::web::openLinkInBrowser("https://github.com/0ccularPixel/Even-More-Indexes/issues");
+                    this->onClose(nullptr);
+                });
             menu->addChild(dismiss);
             menu->addChild(issues);
             menu->updateLayout();
@@ -1152,8 +1155,10 @@ namespace emi {
 #if defined(GEODE_IS_ANDROID) || defined(GEODE_IS_MACOS)
     static void showUnsupportedPlatformNotice() {
         if (Mod::get()->getSavedValue<bool>("unsupported-platform-notice-shown", false)) return;
-        Mod::get()->setSavedValue("unsupported-platform-notice-shown", true);
-        if (auto popup = UnsupportedPlatformPopup::create()) popup->show();
+        if (auto popup = UnsupportedPlatformPopup::create()) {
+            Mod::get()->setSavedValue("unsupported-platform-notice-shown", true);
+            popup->show();
+        }
     }
 #endif
 
