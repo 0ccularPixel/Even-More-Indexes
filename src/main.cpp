@@ -1229,23 +1229,23 @@ namespace emi {
         std::vector<NineSlice*> m_rowBackgrounds;
         bool init(std::string title,std::vector<std::pair<std::string,int>> choices,int selected,bool multi,std::function<void(int)> onSelect) {
             m_choices=std::move(choices); m_selected=selected; m_multi=multi; m_onSelect=std::move(onSelect);
-            if(!Popup::init(300.f,230.f)) return false;
+            if(!Popup::init(420.f,260.f)) return false;
             setTitle(title);
             auto scrollBackground=NineSlice::create("geode.loader/black-square.png");
             if(scrollBackground) {
-                scrollBackground->setContentSize({260.f,132.f});
-                scrollBackground->setPosition({150.f,105.f});
+                scrollBackground->setContentSize({380.f,150.f});
+                scrollBackground->setPosition({210.f,130.f});
                 scrollBackground->setColor({92,64,43});
                 scrollBackground->setOpacity(245);
                 scrollBackground->setID("emi-tag-scroll-background");
                 m_mainLayer->addChild(scrollBackground,1);
             }
-            auto scroll=ScrollLayer::create(CCSize{260.f,132.f},true,true);
+            auto scroll=ScrollLayer::create(CCSize{380.f,150.f},true,true);
             scroll->setID("emi-tag-scroll-frame");
             scroll->setPosition({150.f,105.f});
             auto stencil=NineSlice::create("geode.loader/black-square.png");
             if(stencil) { stencil->setContentSize({260.f,132.f}); scroll->setStencil(stencil); }
-            scroll->m_contentLayer->setContentWidth(260.f);
+            scroll->m_contentLayer->setContentWidth(380.f);
             scroll->m_contentLayer->setAnchorPoint({0.f,0.f});
             scroll->m_contentLayer->setLayout(ScrollLayer::createDefaultListLayout(4.f));
             scroll->m_contentLayer->setID("emi-tag-scroll-content");
@@ -1254,10 +1254,10 @@ namespace emi {
             for(auto const& choice:m_choices) {
                 int value=choice.second;
                 bool active=m_multi?activeIndexTags.count(value)!=0:value==m_selected;
-                auto row=CCNode::create(); row->setContentSize({260.f,31.f});
+                auto row=CCNode::create(); row->setContentSize({380.f,31.f});
                 auto bg=NineSlice::create("GJ_button_01-uhd.png"); if(!bg) continue;
-                bg->setContentSize({252.f,29.f});
-                bg->setPosition({126.f,15.5f});
+                bg->setContentSize({372.f,29.f});
+                bg->setPosition({190.f,15.5f});
                 bg->setOpacity(255);
                 bg->setColor(active?ccColor3B{125,190,255}:ccColor3B{255,255,255});
                 row->addChild(bg);
@@ -1272,11 +1272,11 @@ namespace emi {
                 else if(!m_multi && value==0) frame="GJ_sortIcon_001.png";
                 if(frame) {
                     auto icon=CCSprite::createWithSpriteFrameName(frame);
-                    if(icon) { icon->setScale(.38f); icon->setPosition({20.f,14.5f}); bg->addChild(icon,2); }
+                    if(icon) { icon->setScale(.38f); icon->setPosition({27.f,14.5f}); bg->addChild(icon,2); }
                 }
                 auto label=CCLabelBMFont::create(choice.first.c_str(),"bigFont.fnt");
                 label->setScale(.38f); label->setAnchorPoint({0.f,.5f});
-                label->setPosition({frame?37.f:18.f,14.5f}); bg->addChild(label,2);
+                label->setPosition({frame?55.f:36.f,14.5f}); bg->addChild(label,2);
                 auto toggleMenu=CCMenu::create();
                 toggleMenu->setPosition({0.f,0.f});
                 auto toggle=CCMenuItemExt::createTogglerWithStandardSprites(.55f,
@@ -1305,7 +1305,7 @@ namespace emi {
                     });
                 toggle->setID(fmt::format("emi-choice-toggle-{}",value));
                 toggle->toggle(active);
-                toggle->setPosition({231.f,15.5f});
+                toggle->setPosition({350.f,15.5f});
                 toggleMenu->addChild(toggle);
                 row->addChild(toggleMenu);
                 m_toggles.push_back(toggle);
@@ -1329,7 +1329,7 @@ namespace emi {
                     auto clearLabel=CCLabelBMFont::create("Clear","bigFont.fnt");
                     clearLabel->setScale(.38f); clearLabel->setAnchorPoint({0.f,.5f});
                     clearLabel->setPosition({34.f,14.f}); clearBG->addChild(clearLabel,2);
-                    clearItem->setPosition({150.f,22.f});
+                    clearItem->setPosition({210.f,22.f});
                     auto clearMenu=CCMenu::create(); clearMenu->setPosition({0.f,0.f});
                     clearMenu->addChild(clearItem); m_mainLayer->addChild(clearMenu);
                 }
@@ -2123,8 +2123,13 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
         // until all mods have finished adding their controls to the popup.
         Loader::get()->queueInMainThread([self = Ref(this), isFiltersPopup, isModPopup] {
             if (!self) return;
-            if (isFiltersPopup) self->setupForFiltersPopup();
-            if (isModPopup) self->setupForModPopup();
+            // Queue a second time so every other FLAlertLayer::show hook has
+            // returned and Open Geode Index has completed its setup callback.
+            Loader::get()->queueInMainThread([self, isFiltersPopup, isModPopup] {
+                if (!self) return;
+                if (isFiltersPopup) self->setupForFiltersPopup();
+                if (isModPopup) self->setupForModPopup();
+            });
         });
     }
 };
