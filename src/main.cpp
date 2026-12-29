@@ -1097,11 +1097,17 @@ namespace emi {
             if (!Popup::init(360.f, 190.f)) return false;
             setTitle("Platform Testing Notice");
 
-            auto logo = CCSprite::create("logo.png");
-            if (logo) {
-                logo->setScale(0.22f);
-                logo->setPosition({180.f, 145.f});
-                m_mainLayer->addChild(logo);
+            auto leftMark = CCSprite::createWithSpriteFrameName("exMark_001.png");
+            auto rightMark = CCSprite::createWithSpriteFrameName("exMark_001.png");
+            if (leftMark) {
+                leftMark->setScale(.58f);
+                leftMark->setPosition({45.f, 112.f});
+                m_mainLayer->addChild(leftMark);
+            }
+            if (rightMark) {
+                rightMark->setScale(.58f);
+                rightMark->setPosition({315.f, 112.f});
+                m_mainLayer->addChild(rightMark);
             }
 
             auto message = CCLabelBMFont::create(
@@ -1109,9 +1115,9 @@ namespace emi {
                 "bigFont.fnt");
             if (message) {
                 message->setScale(.38f);
-                message->setWidth(270.f);
+                message->setWidth(245.f);
                 message->setAlignment(kCCTextAlignmentCenter);
-                message->setPosition({180.f, 91.f});
+                message->setPosition({180.f, 111.f});
                 m_mainLayer->addChild(message);
             }
 
