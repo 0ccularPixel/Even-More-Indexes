@@ -1111,7 +1111,7 @@ namespace emi {
             }
 
             auto message = CCLabelBMFont::create(
-                "This mod could not be tested on Android or macOS because the developer does not have access to those devices. If you encounter any bugs, please report them on the GitHub Issues page.",
+                "This mod could not be tested on Android or macOS because we don't have access to those devices. If you encounter any bugs, please report them on the GitHub Issues page.",
                 "bigFont.fnt");
             if (message) {
                 message->setScale(.38f);
