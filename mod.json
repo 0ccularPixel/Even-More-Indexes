@@ -59,10 +59,5 @@
       "name": "Confirm Index Deletion",
       "description": "Ask before removing an index source."
     }
-  },
-  "resources": {
-    "sprites": [
-      "resources/logo.png"
-    ]
   }
 }
