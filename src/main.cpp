@@ -2215,10 +2215,25 @@ class $modify(EvenMoreIndexesModsLayerHook, CCLayer) {
         auto menu = typeinfo_cast<CCMenu*>(this->querySelector("right-actions-menu"));
         auto reload = typeinfo_cast<CCMenuItem*>(this->querySelector("right-actions-menu > reload-button"));
         if (!menu || !reload || menu->getChildByID("emi-mods-layer-entry")) return;
-        auto icon = CCSprite::createWithSpriteFrameName("GJ_optionsBtn_001.png");
+        auto icon = CCSprite::create("logo.png"_spr);
         auto entry = CCMenuItemExt::createSpriteExtra(icon, [this](auto) { emi::openManager(this); });
         entry->setID("emi-mods-layer-entry");
-        if (icon) icon->setScale(.58f);
+        // Match the refresh button's rendered size while preserving the mod
+        // logo's aspect ratio, rather than reusing a fixed scale for another texture.
+        if (icon) {
+            if (auto refreshIcon = reload->getNormalImage()) {
+                auto refreshSize = refreshIcon->getContentSize();
+                auto refreshScale = refreshIcon->getScale();
+                auto logoSize = icon->getContentSize();
+                if (refreshSize.width > 0.f && refreshSize.height > 0.f &&
+                    logoSize.width > 0.f && logoSize.height > 0.f) {
+                    auto targetWidth = refreshSize.width * refreshScale;
+                    auto targetHeight = refreshSize.height * refreshScale;
+                    icon->setScale(std::min(targetWidth / logoSize.width,
+                        targetHeight / logoSize.height));
+                }
+            }
+        }
         entry->m_scaleMultiplier = 1.2f;
         entry->setPosition(reload->getPosition() + ccp(0.f, 34.f));
         menu->addChild(entry);
