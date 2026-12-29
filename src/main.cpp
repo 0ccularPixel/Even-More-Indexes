@@ -2030,25 +2030,36 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
             if (!parent) return;
             if (auto reload = typeinfo_cast<CCMenuItem*>(parent->querySelector("right-actions-menu > reload-button"))) reload->activate();
         });
-        // Open Geode Index's own source places Alt. Index at these exact
-        // coordinates in the native Filters popup: toggle (20,45), label (32,45).
-        // Identify the row by its label OR its source-defined toggle position;
-        // do not depend on a guessed mod ID or hook execution order.
+        // Open Geode Index v1.3.1 creates its Alt. Index row directly in
+        // this popup's button menu: a toggler at (20,45) and a BMFont label
+        // at (32,45). Its Unverified row is at y=20 and must remain untouched.
+        // Take a snapshot first, then remove nodes after iteration so removing
+        // one child cannot invalidate CCArrayExt's live traversal.
         bool hasAlternateIndex = false;
-        auto filterChildren = CCArrayExt<CCNode*>(m_buttonMenu->getChildren());
-        for (auto child : filterChildren) {
-            auto pos = child->getPosition();
-            if (auto label = typeinfo_cast<CCLabelBMFont*>(child)) {
-                if (label->getString() == "Alt. Index") {
+        std::vector<CCNode*> removeAlternateControls;
+        if (m_buttonMenu) {
+            for (auto child : CCArrayExt<CCNode*>(m_buttonMenu->getChildren())) {
+                auto pos = child->getPosition();
+                if (auto label = typeinfo_cast<CCLabelBMFont*>(child)) {
+                    if (label->getString() == "Alt. Index" ||
+                        (std::abs(pos.x - 32.f) < 2.f && std::abs(pos.y - 45.f) < 2.f)) {
+                        hasAlternateIndex = true;
+                        removeAlternateControls.push_back(child);
+                    }
+                } else if (typeinfo_cast<CCMenuItemToggler*>(child) &&
+                    std::abs(pos.x - 20.f) < 2.f && std::abs(pos.y - 45.f) < 2.f) {
                     hasAlternateIndex = true;
-                    label->removeFromParent();
-                    continue;
+                    removeAlternateControls.push_back(child);
                 }
             }
-            if (typeinfo_cast<CCMenuItemToggler*>(child) &&
-                std::abs(pos.x - 20.f) < 2.f && std::abs(pos.y - 45.f) < 2.f) {
-                hasAlternateIndex = true;
-                child->removeFromParent();
+            for (auto child : removeAlternateControls) {
+                if (child && child->getParent() == m_buttonMenu) child->removeFromParent();
+            }
+        }
+        // Be idempotent if another popup setup path already added our label.
+        if (m_buttonMenu) {
+            if (auto previous = m_buttonMenu->getChildByID("emi-alt-index-label")) {
+                previous->removeFromParent();
             }
         }
         if (hasAlternateIndex) {
@@ -2088,7 +2099,7 @@ class $modify(EvenMoreIndexesFilterHook, FLAlertLayer) {
         settings->setID("emi-indexes-entry");
         if (settingsIcon) settingsIcon->setScale(.38f);
         settings->m_scaleMultiplier = 1.32f;
-        settings->setPosition(hasAlternateIndex ? ccp(75.f, 20.f) : ccp(95.f, 45.f));
+        settings->setPosition(hasAlternateIndex ? ccp(75.f, 45.f) : ccp(95.f, 45.f));
         m_buttonMenu->addChild(settings);
 
     }
