@@ -1242,9 +1242,9 @@ namespace emi {
             }
             auto scroll=ScrollLayer::create(CCSize{380.f,150.f},true,true);
             scroll->setID("emi-tag-scroll-frame");
-            scroll->setPosition({150.f,105.f});
+            scroll->setPosition({210.f,130.f});
             auto stencil=NineSlice::create("geode.loader/black-square.png");
-            if(stencil) { stencil->setContentSize({260.f,132.f}); scroll->setStencil(stencil); }
+            if(stencil) { stencil->setContentSize({380.f,150.f}); scroll->setStencil(stencil); }
             scroll->m_contentLayer->setContentWidth(380.f);
             scroll->m_contentLayer->setAnchorPoint({0.f,0.f});
             scroll->m_contentLayer->setLayout(ScrollLayer::createDefaultListLayout(4.f));
