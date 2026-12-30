@@ -1234,10 +1234,10 @@ namespace emi {
                 addAction("Active Health", "particle_355_001.png", 278.f, 145.f, [] { showSelectedHealth(); });
                 addAction("Open Active API", "GJ_viewLevelsBtn_001.png", 112.f, 94.f, [] { openActiveAPI(); });
                 addAction("Export Report", "GJ_shareBtn_001.png", 278.f, 94.f, [] { exportDiagnosticsToFile(); });
-                addAction("Preview Platform Notice", "exMark_001.png", 112.f, 43.f, [] {
+                addAction("Platform Notice", "exMark_001.png", 112.f, 43.f, [] {
                     if (auto popup = UnsupportedPlatformPopup::create()) popup->show();
                 });
-                addAction("Preview Discord Popup", "GJ_shareBtn_001.png", 278.f, 43.f, [] {
+                addAction("Discord Popup", "GJ_shareBtn_001.png", 278.f, 43.f, [] {
                     previewDiscordPrompt();
                 });
             }
@@ -1986,20 +1986,6 @@ namespace emi {
                     auto editor = SourceEditorPopup::create(-1, [this] { this->refresh(); });
                     if (editor) editor->show();
                 });
-
-            auto discord = CCMenuItemExt::createSpriteExtra(
-                ButtonSprite::create("Discord", "goldFont.fnt", "GJ_button_01.png", .58f),
-                [](auto) { utils::web::openLinkInBrowser("https://discord.gg/mxxRzQ8mBZ"); });
-            discord->setID("emi-index-discord-link");
-            discord->setPosition({145.f, 12.f});
-            bottomCenter->addChild(discord);
-
-            auto website = CCMenuItemExt::createSpriteExtra(
-                ButtonSprite::create("Website", "goldFont.fnt", "GJ_button_01.png", .58f),
-                [](auto) { utils::web::openLinkInBrowser("https://evenmoreindexes.pages.dev/"); });
-            website->setID("emi-index-website-link");
-            website->setPosition({225.f, 12.f});
-            bottomCenter->addChild(website);
 
         }
         bool init() {
