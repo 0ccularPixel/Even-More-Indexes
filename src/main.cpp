@@ -1160,6 +1160,8 @@ namespace emi {
         }
     }
 
+    static void previewDiscordPrompt();
+
     class IndexToolsPopup : public Popup {
         CCNode* m_content = nullptr;
         CCNode* m_tabs = nullptr;
@@ -1417,8 +1419,6 @@ namespace emi {
             delete ret; return nullptr;
         }
     };
-
-    static void previewDiscordPrompt();
 
     class IndexManagerPopup : public Popup {
         ScrollLayer* m_list = nullptr;
