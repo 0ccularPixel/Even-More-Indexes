@@ -1934,6 +1934,11 @@ namespace emi {
             bottomRight->setPosition({0.f, 0.f});
             m_mainLayer->addChild(bottomRight);
 
+            auto bottomCenter = CCMenu::create();
+            bottomCenter->setID("emi-index-bottom-center-menu");
+            bottomCenter->setPosition({0.f, 0.f});
+            m_mainLayer->addChild(bottomCenter);
+
             auto addButton = [](CCMenu* menu, char const* id, char const* frame,
                 CCPoint position, float iconScale, float hitboxScale, std::function<void()> callback) {
                 auto icon = CCSprite::createWithSpriteFrameName(frame);
@@ -1977,6 +1982,20 @@ namespace emi {
                     if (editor) editor->show();
                 });
 
+            auto discord = CCMenuItemExt::createSpriteExtra(
+                ButtonSprite::create("Discord", "goldFont.fnt", "GJ_button_01.png", .58f),
+                [](auto) { utils::web::openLinkInBrowser("https://discord.gg/mxxRzQ8mBZ"); });
+            discord->setID("emi-index-discord-link");
+            discord->setPosition({145.f, 12.f});
+            bottomCenter->addChild(discord);
+
+            auto website = CCMenuItemExt::createSpriteExtra(
+                ButtonSprite::create("Website", "goldFont.fnt", "GJ_button_01.png", .58f),
+                [](auto) { utils::web::openLinkInBrowser("https://evenmoreindexes.pages.dev/"); });
+            website->setID("emi-index-website-link");
+            website->setPosition({225.f, 12.f});
+            bottomCenter->addChild(website);
+
         }
         bool init() {
             if (!Popup::init(420.f, 280.f)) return false;
@@ -2001,10 +2020,76 @@ namespace emi {
         }
     };
 
+    class DiscordPromptPopup : public Popup {
+        bool init() {
+            if (!Popup::init(360.f, 190.f)) return false;
+            setTitle("Even More Indexes");
+
+            auto message = CCLabelBMFont::create(
+                "Enjoying Even More Indexes? Join the Discord server for sneak peeks, more indexes, and a better experience!",
+                "bigFont.fnt");
+            if (message) {
+                message->setScale(.42f);
+                message->setWidth(285.f);
+                message->setAlignment(kCCTextAlignmentCenter);
+                message->setPosition({180.f, 112.f});
+                m_mainLayer->addChild(message);
+            }
+
+            auto menu = CCMenu::create();
+            menu->setPosition({180.f, 38.f});
+            menu->setLayout(RowLayout::create()->setGap(12.f));
+
+            auto dismiss = CCMenuItemExt::createSpriteExtra(
+                ButtonSprite::create("Nah, I'm good", "goldFont.fnt", "GJ_button_01.png", .58f),
+                [this](auto) { this->onClose(nullptr); });
+            dismiss->setID("emi-discord-dismiss");
+
+            auto join = CCMenuItemExt::createSpriteExtra(
+                ButtonSprite::create("Join Discord", "goldFont.fnt", "GJ_button_01.png", .58f),
+                [this](auto) {
+                    utils::web::openLinkInBrowser("https://discord.gg/mxxRzQ8mBZ");
+                    this->onClose(nullptr);
+                });
+            join->setID("emi-discord-join");
+
+            menu->addChild(dismiss);
+            menu->addChild(join);
+            menu->updateLayout();
+            m_mainLayer->addChild(menu);
+            return true;
+        }
+    public:
+        static DiscordPromptPopup* create() {
+            auto ret = new DiscordPromptPopup();
+            if (ret && ret->init()) {
+                ret->autorelease();
+                return ret;
+            }
+            delete ret;
+            return nullptr;
+        }
+    };
+
+    static void showDiscordPrompt() {
+        if (Mod::get()->getSavedValue<bool>("discord-prompt-shown", false)) return;
+        if (auto popup = DiscordPromptPopup::create()) {
+            Mod::get()->setSavedValue("discord-prompt-shown", true);
+            popup->show();
+        }
+    }
+
     static void openManager(CCNode* refreshOwner = nullptr) {
         ensureOpenGeodeIndexSource();
         auto popup = IndexManagerPopup::create();
         if (!popup) return;
+        auto usageCount = Mod::get()->getSavedValue<int>("index-manager-open-count", 0) + 1;
+        Mod::get()->setSavedValue("index-manager-open-count", usageCount);
+        if (usageCount >= 3 && !Mod::get()->getSavedValue<bool>("discord-prompt-shown", false)) {
+            popup->addCleanupCallback([] {
+                Loader::get()->queueInMainThread([] { showDiscordPrompt(); });
+            });
+        }
         if (refreshOwner) {
             popup->addCleanupCallback([owner = Ref(refreshOwner)] {
                 if (!owner) return;
