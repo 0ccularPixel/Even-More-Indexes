@@ -1235,6 +1235,9 @@ namespace emi {
                 addAction("Preview Platform Notice", "exMark_001.png", 112.f, 43.f, [] {
                     if (auto popup = UnsupportedPlatformPopup::create()) popup->show();
                 });
+                addAction("Preview Discord Popup", "GJ_shareBtn_001.png", 278.f, 43.f, [] {
+                    if (auto popup = DiscordPromptPopup::create()) popup->show();
+                });
             }
         }
         void buildTabs() {
