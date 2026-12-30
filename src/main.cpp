@@ -1236,7 +1236,7 @@ namespace emi {
                     if (auto popup = UnsupportedPlatformPopup::create()) popup->show();
                 });
                 addAction("Preview Discord Popup", "GJ_shareBtn_001.png", 278.f, 43.f, [] {
-                    if (auto popup = DiscordPromptPopup::create()) popup->show();
+                    previewDiscordPrompt();
                 });
             }
         }
@@ -1417,6 +1417,8 @@ namespace emi {
             delete ret; return nullptr;
         }
     };
+
+    static void previewDiscordPrompt();
 
     class IndexManagerPopup : public Popup {
         ScrollLayer* m_list = nullptr;
@@ -2073,6 +2075,10 @@ namespace emi {
             return nullptr;
         }
     };
+
+    static void previewDiscordPrompt() {
+        if (auto popup = DiscordPromptPopup::create()) popup->show();
+    }
 
     static void showDiscordPrompt() {
         if (Mod::get()->getSavedValue<bool>("discord-prompt-shown", false)) return;
