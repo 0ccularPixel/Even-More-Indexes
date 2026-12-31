@@ -37,6 +37,18 @@
       "name": "Health Check Timeout",
       "description": "Seconds to wait for each health check."
     },
+    "show-connection-times": {
+      "type": "bool",
+      "default": true,
+      "name": "Show Connection Times",
+      "description": "Show the latest health-check duration beside each index."
+    },
+    "override-index-target-versions": {
+      "type": "bool",
+      "default": false,
+      "name": "Override Index Target Versions",
+      "description": "Use the global Target Geode Version setting for every index, ignoring individual index targets."
+    },
     "target-geode-version": {
       "type": "string",
       "default": "6.2.0",
