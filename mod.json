@@ -1,5 +1,5 @@
 {
-  "geode": "6.2.0",
+  "geode": "6.2.1",
   "gd": {
     "win": "2.2091",
     "android": "2.2091",
@@ -10,7 +10,7 @@
   "name": "Even More Indexes",
   "version": "v1.0.2",
   "developer": "OccularPixel",
-  "description": "Multi-Index Manager for Geode v6.2.0.",
+  "description": "Multi-Index Manager for Geode v6.2.1.",
   "links": {
     "community": "https://discord.gg/mxxRzQ8mBZ",
     "homepage": "https://evenmoreindexes.pages.dev/",
