@@ -54,6 +54,30 @@ namespace emi {
     static std::string latestVersion = "xd";
     static constexpr size_t MAX_SOURCES = 32;
 
+    static std::string targetGeodeVersion() {
+        auto target = trim(Mod::get()->getSettingValue<std::string>("target-geode-version"));
+        if (!target.empty() && target.front() == 'v') target.erase(target.begin());
+        auto validSixVersion = [](std::string const& value) {
+            std::array<unsigned long long, 3> parts{};
+            size_t start = 0;
+            for (size_t i = 0; i < parts.size(); ++i) {
+                auto end = value.find('.', start);
+                if ((i < 2 && end == std::string::npos) || (i == 2 && end != std::string::npos)) return false;
+                auto piece = value.substr(start, end == std::string::npos ? std::string::npos : end - start);
+                if (piece.empty()) return false;
+                unsigned long long number = 0;
+                if (!parseDecimal(piece, 999999, number)) return false;
+                parts[i] = number;
+                start = end == std::string::npos ? value.size() : end + 1;
+            }
+            return parts[0] == 6;
+        };
+        if (validSixVersion(target)) return target;
+        auto installed = Loader::get()->getVersion().toNonVString();
+        if (validSixVersion(installed)) return installed;
+        return "6.2.0";
+    }
+
     static std::string trim(std::string value) {
         auto first = value.find_first_not_of(" \t\r\n");
         if (first == std::string::npos) return {};
@@ -1598,6 +1622,14 @@ namespace emi {
             statusLabel->setColor({235, 175, 65});
             row->addChild(statusLabel);
 
+            auto durationLabel = CCLabelBMFont::create("— ms", "chatFont.fnt");
+            durationLabel->setID(fmt::format("emi-index-duration-{}", i));
+            durationLabel->setScale(.27f);
+            durationLabel->setAnchorPoint({0.f, .5f});
+            durationLabel->setPosition({164.f, 3.f});
+            durationLabel->setOpacity(13);
+            row->addChild(durationLabel);
+
             auto statusOuter = CCDrawNode::create();
             statusOuter->drawDot({0.f, 0.f}, 4.f, ccc4f(0.f, 0.f, 0.f, 1.f));
             statusOuter->setPosition({215.f, 13.f});
@@ -1611,6 +1643,7 @@ namespace emi {
             auto checkedURL = sources[i].apiURL;
             auto requestStarted = std::chrono::steady_clock::now();
             Ref<CCLabelBMFont> statusLabelRef = statusLabel;
+            Ref<CCLabelBMFont> durationLabelRef = durationLabel;
             Ref<CCDrawNode> statusInnerRef = statusInner;
             auto existingHealth = healthReports.find(checkedURL);
             bool shouldCheck = Mod::get()->getSettingValue<bool>("check-index-health") &&
@@ -1619,9 +1652,9 @@ namespace emi {
                 web::WebRequest().timeout(asp::Duration::fromSecs(
                     Mod::get()->getSettingValue<int>("health-check-timeout")
                 )).get(statusURL),
-                [statusLabelRef, statusInnerRef, checkedURL, requestStarted](web::WebResponse response) {
+                [statusLabelRef, durationLabelRef, statusInnerRef, checkedURL, requestStarted](web::WebResponse response) {
                     healthChecksInFlight.erase(checkedURL);
-                    if (!statusLabelRef || !statusInnerRef) return;
+                    if (!statusLabelRef || !durationLabelRef || !statusInnerRef) return;
                     auto statusLabel = statusLabelRef;
                     auto statusInner = statusInnerRef;
                     statusInner->clear();
@@ -1719,6 +1752,7 @@ namespace emi {
                     healthReports[checkedURL] = {
                         state, response.code(), elapsed, std::string(response.errorMessage())
                     };
+                    durationLabelRef->setString(fmt::format("{} ms", elapsed).c_str());
                 }
             );
             else if (!Mod::get()->getSettingValue<bool>("check-index-health")) {
@@ -1727,6 +1761,7 @@ namespace emi {
                 };
                 statusLabel->setString("Paused");
                 statusLabel->setPositionX(171.f);
+                durationLabel->setString("— ms");
                 statusLabel->setColor({155, 155, 155});
                 statusInner->clear();
                 statusInner->drawDot({0.f, 0.f}, 2.4f, ccc4f(0.48f, 0.48f, 0.48f, 1.f));
@@ -1739,6 +1774,7 @@ namespace emi {
                 else if (cached.state == "Offline") { dot = ccc4f(.9f, .18f, .18f, 1.f); color = {225, 75, 75}; }
                 statusLabel->setString(cached.state.c_str());
                 statusLabel->setPositionX(171.f);
+                durationLabel->setString(fmt::format("{} ms", cached.durationMs).c_str());
                 statusLabel->setColor(color);
                 statusInner->clear();
                 statusInner->drawDot({0.f, 0.f}, 2.4f, dot);
@@ -2135,6 +2171,20 @@ namespace emi {
         return false;
     }
 
+    static void applyTargetGeodeVersion(web::WebRequest& req, std::string const& url) {
+        constexpr std::string_view officialAPI = "https://api.geode-sdk.org";
+        std::string activeAPI = std::string(officialAPI);
+        if (!Mod::get()->getSettingValue<bool>("use-geode-official") &&
+            selected >= 0 && selected < static_cast<int>(sources.size())) {
+            activeAPI = sources[selected].apiURL;
+        }
+        auto modsEndpoint = activeAPI + "/v1/mods";
+        if (url.rfind(modsEndpoint, 0) != 0) return;
+        auto suffix = url.substr(modsEndpoint.size());
+        if (!suffix.empty() && suffix.front() != '?') return;
+        req.param("geode", targetGeodeVersion());
+    }
+
     static void applyUnverified(web::WebRequest& req, std::string& url) {
         constexpr std::string_view officialAPI = "https://api.geode-sdk.org";
         std::string activeAPI = std::string(officialAPI);
@@ -2324,6 +2374,7 @@ $on_mod(Loaded) {
                 req.header("X-Upstream-Url", url);
             }
             emi::applySelectedIndex(url);
+            emi::applyTargetGeodeVersion(req, url);
             emi::applyUnverified(req, url);
             req.url(url);
             return ListenerResult::Propagate;
