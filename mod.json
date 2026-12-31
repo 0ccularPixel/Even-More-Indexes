@@ -37,6 +37,12 @@
       "name": "Health Check Timeout",
       "description": "Seconds to wait for each health check."
     },
+    "target-geode-version": {
+      "type": "string",
+      "default": "6.2.0",
+      "name": "Target Geode Version",
+      "description": "Filter index results to this Geode version. Only Geode 6.x versions are accepted; other major versions fall back to the installed Geode 6 version (or 6.2.0)."
+    },
     "use-geode-official": {
       "type": "bool",
       "default": false,
