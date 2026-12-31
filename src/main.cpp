@@ -655,6 +655,7 @@ namespace emi {
                 m_targetVersion->setString(sources[editIndex].targetGeodeVersion);
             } else {
                 m_priority->setString(std::to_string(sources.size() + 1));
+                m_targetVersion->setString(Loader::get()->getVersion().toNonVString());
             }
             m_originalName = m_name->getString();
             m_originalRepo = m_repo->getString();
