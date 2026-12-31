@@ -32,6 +32,7 @@ namespace emi {
         std::string apiURL;
         bool pinned = false;
         int unpinnedPosition = -1;
+        std::string targetGeodeVersion;
     };
 
     struct HealthReport {
@@ -93,7 +94,10 @@ namespace emi {
             std::replace(name.begin(), name.end(), '\n', ' ');
             std::replace(apiURL.begin(), apiURL.end(), '\t', ' ');
             std::replace(apiURL.begin(), apiURL.end(), '\n', ' ');
-            out << name << '\t' << apiURL << '\t' << (source.pinned ? "1" : "0") << '\t' << source.unpinnedPosition << '\n';
+            auto targetVersion = source.targetGeodeVersion;
+            std::replace(targetVersion.begin(), targetVersion.end(), '\t', ' ');
+            std::replace(targetVersion.begin(), targetVersion.end(), '\n', ' ');
+            out << name << '\t' << apiURL << '\t' << (source.pinned ? "1" : "0") << '\t' << source.unpinnedPosition << '\t' << targetVersion << '\n';
         }
         Mod::get()->setSavedValue("index-sources", out.str());
         Mod::get()->setSavedValue("selected-source", selected);
@@ -110,10 +114,11 @@ namespace emi {
         while (std::getline(in, line)) {
             if (sources.size() >= MAX_SOURCES) break;
             std::istringstream row(line);
-            std::string name, apiURL, pin, unpinnedPosition;
+            std::string name, apiURL, pin, unpinnedPosition, targetVersion;
             if (!std::getline(row, name, '\t') || !std::getline(row, apiURL, '\t')) continue;
             std::getline(row, pin, '\t');
-            std::getline(row, unpinnedPosition);
+            std::getline(row, unpinnedPosition, '\t');
+            std::getline(row, targetVersion);
             name = trim(name);
             apiURL = normalizeAPIBaseURL(apiURL);
             auto key = apiURL;
@@ -124,7 +129,7 @@ namespace emi {
                 if (!unpinnedPosition.empty()) {
                     try { restorePosition = std::stoi(unpinnedPosition); } catch (...) {}
                 }
-                sources.push_back({name, apiURL, pin == "1", restorePosition});
+                sources.push_back({name, apiURL, pin == "1", restorePosition, trim(targetVersion)});
             }
         }
         if (sources.empty()) {
@@ -583,10 +588,12 @@ namespace emi {
         std::string m_originalName;
         std::string m_originalRepo;
         std::string m_originalPriority;
+        TextInput* m_targetVersion = nullptr;
+        std::string m_originalTargetVersion;
         bool m_allowClose = false;
 
         bool init(int editIndex, std::function<void()> onSaved) {
-            if (!Popup::init(330.f, 250.f)) return false;
+            if (!Popup::init(330.f, 285.f)) return false;
             m_editIndex = editIndex;
             m_onSaved = std::move(onSaved);
             bool editing = editIndex >= 0 && editIndex < static_cast<int>(sources.size());
@@ -615,16 +622,26 @@ namespace emi {
             m_priority->setPosition({center - 90.f, 50.f});
             m_mainLayer->addChild(m_priority);
 
+            m_targetVersion = TextInput::create(270.f, "6.1.0 (blank = automatic)");
+            m_targetVersion->setLabel("Target Geode:");
+            m_targetVersion->getCaptionLabel()->setFont("goldFont.fnt");
+            m_targetVersion->setCommonFilter(CommonFilter::Text);
+            m_targetVersion->setMaxCharCount(24);
+            m_targetVersion->setPosition({center, 105.f});
+            m_mainLayer->addChild(m_targetVersion);
+
             if (editing) {
                 m_name->setString(sources[editIndex].name);
                 m_repo->setString(sources[editIndex].apiURL);
                 m_priority->setString(std::to_string(editIndex + 1));
+                m_targetVersion->setString(sources[editIndex].targetGeodeVersion);
             } else {
                 m_priority->setString(std::to_string(sources.size() + 1));
             }
             m_originalName = m_name->getString();
             m_originalRepo = m_repo->getString();
             m_originalPriority = m_priority->getString();
+            m_originalTargetVersion = m_targetVersion->getString();
 
             auto menu = CCMenu::create();
             menu->setPosition({center + 65.f, 50.f});
@@ -649,6 +666,19 @@ namespace emi {
             auto name = trim(m_name->getString());
             auto apiURL = normalizeAPIBaseURL(m_repo->getString());
             auto priorityText = trim(m_priority->getString());
+            auto targetVersion = trim(m_targetVersion->getString());
+            if (!targetVersion.empty() && targetVersion.front() == 'v') targetVersion.erase(targetVersion.begin());
+            auto validSixVersion = [](std::string const& value) {
+                auto first = value.find('.');
+                auto second = first == std::string::npos ? std::string::npos : value.find('.', first + 1);
+                if (first == std::string::npos || second == std::string::npos || value.find('.', second + 1) != std::string::npos || value.substr(0, first) != "6") return false;
+                for (size_t i = 0; i < value.size(); ++i) if (i != first && i != second && !std::isdigit(static_cast<unsigned char>(value[i]))) return false;
+                return first > 0 && second > first + 1 && second + 1 < value.size();
+            };
+            if (!targetVersion.empty() && !validSixVersion(targetVersion)) {
+                FLAlertLayer::create("Invalid Target Version", "Enter a valid Geode 6.x version such as 6.1.0, or leave it blank to use the installed version.", "OK")->show();
+                return;
+            }
             if (name.empty() || name.size() > 64 || apiURL.empty()) {
                 FLAlertLayer::create("Invalid Index", "Enter a display name (1–64 characters) and an HTTPS index API base URL, such as https://index.example.com.", "OK")->show();
                 return;
@@ -686,6 +716,7 @@ namespace emi {
                 if (previousURL != apiURL) healthReports.erase(previousURL);
                 sources[m_editIndex].name = name;
                 sources[m_editIndex].apiURL = apiURL;
+                sources[m_editIndex].targetGeodeVersion = targetVersion;
                 auto source = sources[m_editIndex];
                 sources.erase(sources.begin() + m_editIndex);
                 sources.insert(sources.begin() + (priority - 1), source);
@@ -693,7 +724,7 @@ namespace emi {
                 else if (selected > m_editIndex && selected < priority) --selected;
                 else if (selected < m_editIndex && selected >= priority - 1) ++selected;
             } else {
-                sources.insert(sources.begin() + (priority - 1), {name, apiURL, false});
+                sources.insert(sources.begin() + (priority - 1), {name, apiURL, false, -1, targetVersion});
                 if (sources.size() == 1) selected = 0;
                 else if (selected >= priority - 1) ++selected;
             }
@@ -710,7 +741,8 @@ namespace emi {
             }
             bool changed = m_name->getString() != m_originalName ||
                 m_repo->getString() != m_originalRepo ||
-                m_priority->getString() != m_originalPriority;
+                m_priority->getString() != m_originalPriority ||
+                m_targetVersion->getString() != m_originalTargetVersion;
             if (!changed) {
                 Popup::onClose(sender);
                 if (m_onSaved) m_onSaved();
@@ -1624,7 +1656,8 @@ namespace emi {
             durationLabel->setScale(.27f);
             durationLabel->setAnchorPoint({0.f, .5f});
             durationLabel->setPosition({164.f, 3.f});
-            durationLabel->setOpacity(13);
+            durationLabel->setOpacity(255);
+            durationLabel->setVisible(Mod::get()->getSettingValue<bool>("show-connection-times"));
             row->addChild(durationLabel);
 
             auto statusOuter = CCDrawNode::create();
@@ -2179,7 +2212,14 @@ namespace emi {
         if (url.rfind(modsEndpoint, 0) != 0) return;
         auto suffix = url.substr(modsEndpoint.size());
         if (!suffix.empty() && suffix.front() != '?') return;
-        req.param("geode", targetGeodeVersion());
+        auto version = targetGeodeVersion();
+        if (!Mod::get()->getSettingValue<bool>("override-index-target-versions") &&
+            !Mod::get()->getSettingValue<bool>("use-geode-official") &&
+            selected >= 0 && selected < static_cast<int>(sources.size()) &&
+            !sources[selected].targetGeodeVersion.empty()) {
+            version = sources[selected].targetGeodeVersion;
+        }
+        req.param("geode", version);
     }
 
     static void applyUnverified(web::WebRequest& req, std::string& url) {
