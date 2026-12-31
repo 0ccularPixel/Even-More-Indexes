@@ -54,29 +54,6 @@ namespace emi {
     static std::string latestVersion = "xd";
     static constexpr size_t MAX_SOURCES = 32;
 
-    static std::string targetGeodeVersion() {
-        auto target = trim(Mod::get()->getSettingValue<std::string>("target-geode-version"));
-        if (!target.empty() && target.front() == 'v') target.erase(target.begin());
-        auto validSixVersion = [](std::string const& value) {
-            std::array<unsigned long long, 3> parts{};
-            size_t start = 0;
-            for (size_t i = 0; i < parts.size(); ++i) {
-                auto end = value.find('.', start);
-                if ((i < 2 && end == std::string::npos) || (i == 2 && end != std::string::npos)) return false;
-                auto piece = value.substr(start, end == std::string::npos ? std::string::npos : end - start);
-                if (piece.empty()) return false;
-                unsigned long long number = 0;
-                if (!parseDecimal(piece, 999999, number)) return false;
-                parts[i] = number;
-                start = end == std::string::npos ? value.size() : end + 1;
-            }
-            return parts[0] == 6;
-        };
-        if (validSixVersion(target)) return target;
-        auto installed = Loader::get()->getVersion().toNonVString();
-        if (validSixVersion(installed)) return installed;
-        return "6.2.0";
-    }
 
     static std::string trim(std::string value) {
         auto first = value.find_first_not_of(" \t\r\n");
@@ -86,6 +63,26 @@ namespace emi {
     }
 
     static std::string normalizeAPIBaseURL(std::string url);
+
+    static std::string targetGeodeVersion() {
+        auto target = trim(Mod::get()->getSettingValue<std::string>("target-geode-version"));
+        if (!target.empty() && target.front() == 'v') target.erase(target.begin());
+        auto validSixVersion = [](std::string const& value) {
+            auto firstDot = value.find('.');
+            auto secondDot = firstDot == std::string::npos ? std::string::npos : value.find('.', firstDot + 1);
+            if (firstDot == std::string::npos || secondDot == std::string::npos ||
+                value.find('.', secondDot + 1) != std::string::npos || value.substr(0, firstDot) != "6") return false;
+            for (size_t i = 0; i < value.size(); ++i) {
+                if (i == firstDot || i == secondDot) continue;
+                if (!std::isdigit(static_cast<unsigned char>(value[i]))) return false;
+            }
+            return firstDot > 0 && secondDot > firstDot + 1 && secondDot + 1 < value.size();
+        };
+        if (validSixVersion(target)) return target;
+        auto installed = Loader::get()->getVersion().toNonVString();
+        if (validSixVersion(installed)) return installed;
+        return "6.2.0";
+    }
 
     static void save() {
         std::ostringstream out;
