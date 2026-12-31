@@ -66,6 +66,12 @@ namespace emi {
     static std::string normalizeAPIBaseURL(std::string url);
 
     static std::string targetGeodeVersion() {
+        if (!Mod::get()->getSettingValue<bool>("override-index-target-versions")) {
+            auto installed = Loader::get()->getVersion().toNonVString();
+            auto first = installed.find('.');
+            if (first != std::string::npos && installed.substr(0, first) == "6") return installed;
+            return "6.2.0";
+        }
         auto target = trim(Mod::get()->getSettingValue<std::string>("target-geode-version"));
         if (!target.empty() && target.front() == 'v') target.erase(target.begin());
         auto validSixVersion = [](std::string const& value) {
@@ -240,7 +246,7 @@ namespace emi {
             std::replace(url.begin(), url.end(), '\t', ' ');
             std::replace(url.begin(), url.end(), '\n', ' ');
             out << name << '\t' << url << '\t' << (source.pinned ? "1" : "0")
-                << '\t' << source.unpinnedPosition << '\n';
+                << '\t' << source.unpinnedPosition << '\t' << source.targetGeodeVersion << '\n';
         }
         return out.str();
     }
@@ -265,10 +271,11 @@ namespace emi {
             if (line.empty()) continue;
             if (parsed.size() >= MAX_SOURCES) return false;
             std::istringstream row(line);
-            std::string name, url, pin, position;
+            std::string name, url, pin, position, targetVersion;
             if (!std::getline(row, name, '\t') || !std::getline(row, url, '\t')) return false;
             std::getline(row, pin, '\t');
-            std::getline(row, position);
+            std::getline(row, position, '\t');
+            std::getline(row, targetVersion);
             name = trim(name);
             url = normalizeAPIBaseURL(url);
             auto key = url;
@@ -281,7 +288,7 @@ namespace emi {
                 try { restorePosition = std::stoi(position); }
                 catch (...) { return false; }
             }
-            parsed.push_back({name, url, pin == "1", restorePosition});
+            parsed.push_back({name, url, pin == "1", restorePosition, trim(targetVersion)});
         }
         return !parsed.empty();
     }
@@ -421,7 +428,8 @@ namespace emi {
                 {"name", source.name},
                 {"apiURL", source.apiURL},
                 {"pinned", source.pinned},
-                {"unpinnedPosition", source.unpinnedPosition}
+                {"unpinnedPosition", source.unpinnedPosition},
+                {"targetGeodeVersion", source.targetGeodeVersion}
             }));
         }
         auto activeURL = selected >= 0 && selected < static_cast<int>(sources.size())
@@ -508,6 +516,16 @@ namespace emi {
                     auto url = normalizeAPIBaseURL(entry["apiURL"].asString().unwrapOr(""));
                     auto pinned = entry["pinned"].asBool().unwrapOr(false);
                     auto position = static_cast<int>(entry["unpinnedPosition"].asInt().unwrapOr(-1));
+                    auto targetVersion = trim(entry["targetGeodeVersion"].asString().unwrapOr(""));
+                    if (!targetVersion.empty() && targetVersion.front() == 'v') targetVersion.erase(targetVersion.begin());
+                    auto firstDot = targetVersion.find('.');
+                    auto secondDot = firstDot == std::string::npos ? std::string::npos : targetVersion.find('.', firstDot + 1);
+                    bool validTarget = targetVersion.empty() || (firstDot != std::string::npos && secondDot != std::string::npos && targetVersion.find('.', secondDot + 1) == std::string::npos && targetVersion.substr(0, firstDot) == "6" && firstDot > 0 && secondDot > firstDot + 1 && secondDot + 1 < targetVersion.size());
+                    if (validTarget && !targetVersion.empty()) for (size_t i = 0; i < targetVersion.size(); ++i) if (i != firstDot && i != secondDot && !std::isdigit(static_cast<unsigned char>(targetVersion[i]))) validTarget = false;
+                    if (!validTarget) {
+                        FLAlertLayer::create("Invalid Backup", "The JSON contains an invalid per-index Geode target version. Nothing was imported.", "OK")->show();
+                        return;
+                    }
                     auto key = url;
                     std::transform(key.begin(), key.end(), key.begin(),
                         [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
@@ -515,7 +533,7 @@ namespace emi {
                         FLAlertLayer::create("Invalid Backup", "The JSON contains an invalid or duplicate index entry. Nothing was imported.", "OK")->show();
                         return;
                     }
-                    imported.push_back({name, url, pinned, position});
+                    imported.push_back({name, url, pinned, position, targetVersion});
                 }
                 auto activeURL = normalizeAPIBaseURL(data["selectedURL"].asString().unwrapOr(""));
                 bool importedUnverified = data["unverified"].asBool().unwrapOr(false);
@@ -604,7 +622,7 @@ namespace emi {
             m_name->setLabel("Name:");
             m_name->getCaptionLabel()->setFont("goldFont.fnt");
             m_name->setMaxCharCount(64);
-            m_name->setPosition({center, 174.f});
+            m_name->setPosition({center, 220.f});
             m_mainLayer->addChild(m_name);
 
             m_repo = TextInput::create(270.f, "https://index.example.com");
@@ -612,14 +630,14 @@ namespace emi {
             m_repo->getCaptionLabel()->setFont("goldFont.fnt");
             m_repo->setCommonFilter(CommonFilter::Text);
             m_repo->setMaxCharCount(256);
-            m_repo->setPosition({center, 112.f});
+            m_repo->setPosition({center, 160.f});
             m_mainLayer->addChild(m_repo);
 
             m_priority = TextInput::create(90.f, "1");
             m_priority->setLabel("Priority:");
             m_priority->getCaptionLabel()->setFont("goldFont.fnt");
             m_priority->setCommonFilter(CommonFilter::Uint);
-            m_priority->setPosition({center - 90.f, 50.f});
+            m_priority->setPosition({center - 90.f, 40.f});
             m_mainLayer->addChild(m_priority);
 
             m_targetVersion = TextInput::create(270.f, "6.1.0 (blank = automatic)");
@@ -627,7 +645,7 @@ namespace emi {
             m_targetVersion->getCaptionLabel()->setFont("goldFont.fnt");
             m_targetVersion->setCommonFilter(CommonFilter::Text);
             m_targetVersion->setMaxCharCount(24);
-            m_targetVersion->setPosition({center, 105.f});
+            m_targetVersion->setPosition({center, 100.f});
             m_mainLayer->addChild(m_targetVersion);
 
             if (editing) {
@@ -644,7 +662,7 @@ namespace emi {
             m_originalTargetVersion = m_targetVersion->getString();
 
             auto menu = CCMenu::create();
-            menu->setPosition({center + 65.f, 50.f});
+            menu->setPosition({center + 65.f, 40.f});
             menu->setLayout(RowLayout::create()->setGap(8.f));
 
             auto cancel = CCMenuItemExt::createSpriteExtra(
