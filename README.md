@@ -1,6 +1,6 @@
 # Even More Indexes
 
-Multi-Index Manager for Geode v6.2.0
+Multi-Index Manager for Geode v6.2.1
 
 Click the settings button next to `Indexes` inside the filters menu.
 
