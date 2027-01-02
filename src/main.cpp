@@ -2227,6 +2227,9 @@ namespace emi {
             selected >= 0 && selected < static_cast<int>(sources.size())) {
             activeAPI = sources[selected].apiURL;
         }
+        // Never override Geode's own compatibility parameters when the official
+        // API is active. Geode already supplies its installed loader version.
+        if (activeAPI == officialAPI) return;
         auto modsEndpoint = activeAPI + "/v1/mods";
         if (url.rfind(modsEndpoint, 0) != 0) return;
         auto suffix = url.substr(modsEndpoint.size());
@@ -2248,7 +2251,9 @@ namespace emi {
             selected >= 0 && selected < static_cast<int>(sources.size())) {
             activeAPI = sources[selected].apiURL;
         }
-        if (!unverified || url.rfind(activeAPI, 0) != 0) return;
+        // The pending/unverified filter is an EMI custom-index feature only.
+        // Do not alter requests to Geode Official.
+        if (!unverified || activeAPI == officialAPI || url.rfind(activeAPI, 0) != 0) return;
 
         if (url == activeAPI + "/v1/mods") {
             req.param("status", "pending");
