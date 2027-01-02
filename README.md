@@ -20,12 +20,12 @@ Mods loaded from custom indexes may be dangerous, so remember to be careful, and
 
 # Extras
 
-See the website [Here](https://evenmoreindexes.pages.dev/)
+[Website](https://evenmoreindexes.pages.dev/)
 
-Join the discord [Here](https://discord.gg/mxxRzQ8mBZ)
+Join the [Discord](https://discord.gg/mxxRzQ8mBZ)
 
-View the roadmap [Here](https://github.com/0ccularPixel/Even-More-Indexes/blob/main/roadmap.md),
+View the [Roadmap](https://github.com/0ccularPixel/Even-More-Indexes/blob/main/roadmap.md),
 
 View in-dev build status [Here](https://github.com/0ccularPixel/Even-More-Indexes/actions),
 
-View or create issues [Here](https://github.com/0ccularPixel/Even-More-Indexes/issues).
+View or create [Issues](https://github.com/0ccularPixel/Even-More-Indexes/issues).
